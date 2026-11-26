@@ -46,7 +46,7 @@
 
   /* schedule */
   .layout{display:grid;grid-template-columns:minmax(0,1fr) 450px;gap:14px;align-items:start}
-  @media (max-width:1100px){.layout{grid-template-columns:1fr}}
+  @media (max-width:1100px){.layout{grid-template-columns:minmax(0,1fr)}.layout>*{min-width:0}}
   .grid{display:grid;grid-template-columns:repeat(7,minmax(118px,1fr));gap:6px;overflow-x:auto}
   .dh{text-align:center;font-weight:800;padding:4px 0;font-size:15px}
   .cell{border:1px solid var(--line);border-radius:10px;padding:6px;background:#fff;min-height:96px}
@@ -62,6 +62,15 @@
   .slot{width:100%;margin-top:4px;padding:6px;border-radius:7px;font-weight:700;font-size:14px;border:2px solid transparent}
   .slot.bad{border-color:var(--block)}
   .slot.soft{border-color:#e69a1c}
+  .fbar{margin-bottom:10px}.fbar select{min-width:160px}
+  .mobonly{display:none}
+  .cell.dim{opacity:.35}
+  .cell.hl{box-shadow:0 0 0 3px var(--pri) inset}
+  .ftag{font-size:12px;border-radius:6px;padding:1px 6px;display:inline-block;margin-top:3px}
+  .ftag.W{background:#d7f0dc;color:#1d6b33}.ftag.C{background:#eef2f7;color:#445}.ftag.B{background:#fbdcdc;color:#a12}.ftag.N,.ftag.V{background:#f1f1f1;color:#777}
+  #empSum{border:2px solid var(--pri);border-radius:10px;padding:10px;margin-bottom:10px}
+  #empSum .sl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  #empSum .sl span{background:#eef6f3;border-radius:7px;padding:3px 8px;cursor:pointer;font-size:14px}
   .slot.none{background:#fff;border:1px dashed #bbb;color:var(--muted);font-weight:500}
   table{border-collapse:collapse;width:100%}
   th,td{padding:5px 4px;text-align:center;border-bottom:1px solid var(--line);font-size:14px}
@@ -151,6 +160,10 @@
     .cell .dn{display:inline;font-weight:500;color:var(--muted);font-size:13px}
     .cell .slot{margin-top:0;font-size:15px;padding:8px 6px}
     .cell.one .slot,.cell.one>div:last-child{grid-column:1/-1}
+    .mobonly{display:inline-flex}
+    .grid.only .cell.dim{display:none}
+    .grid.only .cell.sun{margin-top:0}
+    .cell .ftag{grid-column:1/-1;justify-self:start}
     .det.inline{grid-column:1/-1;margin:0 0 6px;border:2px solid var(--pri)}
     .mx{max-height:none}
     .hcal div{padding:10px 0}
@@ -218,11 +231,13 @@
       <button class="btn3" id="exportBtn">ייצוא לגיליון</button>
       <button class="btn3" id="verBtn">גרסאות קודמות</button>
       <button class="btn3" onclick="window.print()">הדפסה</button>
+      <button class="btn3" id="waBtn">תמונה לוואטסאפ</button>
     </div>
     <div class="muted" id="schedInfo" style="margin-top:8px"></div>
   </div>
   <div class="layout">
-    <div class="card"><div id="prevRow"></div><div class="grid" id="grid"></div></div>
+    <div class="card"><div class="row fbar noprint"><b>סינון לפי עובד/ת:</b><select id="empFilter"></select><label class="muted mobonly"><input type="checkbox" id="showAllDays"> להציג את כל הימים</label></div>
+      <div id="empSum" class="hide"></div><div id="prevRow"></div><div class="grid" id="grid"></div></div>
     <div class="side">
       <div class="card det" id="det"><h3>פרטי יום</h3><div class="muted">לחצי על תאריך כדי לראות מי רוצה, מי יכול ומי חוסם.</div></div>
       <div class="card"><h2>מאזן משמרות</h2><div class="scrollx"><table id="stats"></table></div>
@@ -233,6 +248,8 @@
       <div class="card" id="notesCard"><h2>הערות מהעובדים</h2><div id="notes"></div></div>
     </div>
   </div>
+  <div class="card" id="holCard"><h2>ספירת חגים</h2><div class="scrollx"><table id="holT"></table></div>
+    <div class="muted" style="margin-top:8px">באילו חגים כל אחד עבד, לפי סידורים שפורסמו (לפי ימי החג שסומנו בכל תקופה), כולל התקופה הזו. מי שעבד בחג האחרון מסומן בכתום. השיבוץ האוטומטי לא ישבץ אותו בחג הבא, אלא אם סימן רוצה או שאין אף אחד אחר.</div></div>
 </section>
 
 <!-- ============ RESPONSES ============ -->
@@ -263,7 +280,7 @@
   <div class="card">
     <div class="row"><h2 style="margin:0">עוזרי רופא</h2><span class="sp"></span>
       <button class="btn2" id="addEmp">הוספת עובד/ת</button><button class="btn" id="saveEmps">שמירה</button></div>
-    <p class="muted">ותק "חדש": השיבוץ האוטומטי ישתדל לא לשבץ שני חדשים באותו יום. מקסימום חסימות ריק = ברירת המחדל מההגדרות. תחילת עבודה: לפני התאריך הזה לא ישובץ, ובחודש הראשון מספר המשמרות היעד שלו יחסי. לעובד חדש עם תאריך תחילת עבודה, אחרי 4 חודשים תופיע שאלה אם להחשיב אותו כותיק, שוב אחרי 5 חודשים, ואחרי 6 חודשים הוא הופך לותיק אוטומטית. רצף ברוצה: השיבוץ האוטומטי רשאי לשבץ אותו בימים רצופים שסימן בהם רוצה (בעדיפות הכי נמוכה, ועדיין לפחות משמרת בשבוע).<br>כניסת עובדים: בכניסה הראשונה העובד מקבל קוד למייל ובוחר סיסמה. אם אין לו מייל כאן, הוא מזין מייל בעצמו, והמייל נשמר אחרי שאימת את הקוד. מי ששכח סיסמה יכול לאפס לבד דרך המייל, או שתאפסי לו כאן.</p>
+    <p class="muted">ותק "חדש": השיבוץ האוטומטי ישתדל לא לשבץ שני חדשים באותו יום. מקסימום חסימות ריק = ברירת המחדל מההגדרות. תחילת עבודה: לפני התאריך הזה לא ישובץ, בחודש הראשון לא ישובץ בסופ"ש ובחגים, ובחודש הראשון מספר המשמרות היעד שלו יחסי. לעובד חדש עם תאריך תחילת עבודה, אחרי 4 חודשים תופיע שאלה אם להחשיב אותו כותיק, שוב אחרי 5 חודשים, ואחרי 6 חודשים הוא הופך לותיק אוטומטית. רצף ברוצה: השיבוץ האוטומטי רשאי לשבץ אותו בימים רצופים שסימן בהם רוצה (בעדיפות הכי נמוכה, ועדיין לפחות משמרת בשבוע).<br>כניסת עובדים: בכניסה הראשונה העובד מקבל קוד למייל ובוחר סיסמה. אם אין לו מייל כאן, הוא מזין מייל בעצמו, והמייל נשמר אחרי שאימת את הקוד. מי ששכח סיסמה יכול לאפס לבד דרך המייל, או שתאפסי לו כאן.</p>
     <div class="scrollx"><table class="et" id="et"></table></div>
   </div>
 </section>
@@ -324,11 +341,16 @@
     <div class="row"><input id="lnkSheet" class="link" readonly><button class="btn2" data-copy="lnkSheet">העתקה</button></div>
   </div>
   <div class="card">
+    <h2>גיבוי</h2>
+    <p class="muted">כל 3 ימים נשמר אוטומטית עותק של גיליון הנתונים בתיקייה "גיבויים - סידור עבודה" בדרייב. נשמרים 30 העותקים האחרונים (בערך 3 חודשים). לשחזור: פותחים את הגיבוי הרצוי ומעתיקים ממנו את הלשונית הדרושה.</p>
+    <div class="row"><span id="bkLast" class="muted"></span><button class="btn2" id="bkNow">גיבוי עכשיו</button><a id="bkLink" class="btn3 hide" target="_blank" style="text-decoration:none">לתיקיית הגיבויים</a></div>
+  </div>
+  <div class="card">
     <h2>שינוי סיסמה</h2>
     <div class="row"><input id="newPw" type="password" placeholder="סיסמה חדשה"><button class="btn2" id="chPw">עדכון</button></div>
   </div>
 </section>
-<div style="text-align:center;color:#b0b8b6;font-size:11px;margin:18px 0 0">גרסה 8.5 (17/11)</div>
+<div style="text-align:center;color:#b0b8b6;font-size:11px;margin:18px 0 0">גרסה 8.9 (26/11)</div>
 </main>
 </div>
 
@@ -371,7 +393,8 @@ var Scheduler = (function () {
     emptyWeek: 90,
     want: -6,
     wantFair: 140,
-    newPair: 600
+    newPair: 600,
+    holRepeat: 2000 // עבד/ה בחג הקודם ומשובץ/ת שוב בחג בלי שסימן/ה רוצה
   };
 
   /*
@@ -386,6 +409,12 @@ var Scheduler = (function () {
    }
    returns {date: [names]}
   */
+  /** סוף החודש הראשון לעבודה: עד התאריך הזה (לא כולל) לא משבצים בסופ"ש וחגים */
+  function firstMonthEnd(start) {
+    var p = start.split('-').map(Number), d = new Date(Date.UTC(p[0], p[1], p[2]));
+    if (d.getUTCDate() !== p[2]) d = new Date(Date.UTC(p[0], p[1] + 1, 0)); // 31/1 -> 28/2
+    return d.toISOString().slice(0, 10);
+  }
   function solve(input) {
     var days = input.days, hol = input.holidays || [];
     var emps = input.employees.filter(function (e) {
@@ -398,6 +427,8 @@ var Scheduler = (function () {
     var weekOf = days.map(function (d, i) { return Math.floor(i / 7); });
     var nWeeks = Math.ceil(days.length / 7);
     var weekendDay = days.map(function (d) { return isWeekend(d, hol); });
+    var holDay = days.map(function (d) { return hol.indexOf(d) >= 0; });
+    var holAvoid = emps.map(function (e) { return (input.holAvoid || []).indexOf(e.name) >= 0; });
 
     // availability matrix: 0 block, 1 can, 2 want
     var av = emps.map(function (e) {
@@ -405,6 +436,7 @@ var Scheduler = (function () {
       var vac = (input.vacations && input.vacations[e.name]) || {};
       return days.map(function (d) {
         if (vac[d] || (e.start && d < e.start)) return 0;
+        if (e.start && isWeekend(d, hol) && d < firstMonthEnd(e.start)) return 0; // חודש ראשון: בלי סופ"ש
         var v = a[d] || 'C';
         return v === 'B' || v === 'V' ? 0 : v === 'W' ? 2 : 1;
       });
@@ -430,7 +462,8 @@ var Scheduler = (function () {
       var n = 0; days.forEach(function (d) { if (d >= e.start) n++; }); return n / days.length;
     });
     var fracW = emps.map(function (e) {
-      var n = 0, t = 0; days.forEach(function (d, di) { if (weekendDay[di]) { t++; if (!e.start || d >= e.start) n++; } }); return t ? n / t : 1;
+      var fm = e.start ? firstMonthEnd(e.start) : '';
+      var n = 0, t = 0; days.forEach(function (d, di) { if (weekendDay[di]) { t++; if (!e.start || d >= fm) n++; } }); return t ? n / t : 1;
     });
     var sumF = frac.reduce(function (x, y) { return x + y; }, 0) || 1;
     var sumFW = fracW.reduce(function (x, y) { return x + y; }, 0) || 1;
@@ -475,6 +508,7 @@ var Scheduler = (function () {
         if (j > 0 && onDays[j - 1] === di - 1 && !(consecOK[i] && av[i][di] === 2 && av[i][di - 1] === 2)) cons++;
         if (di === 0 && lastPrev[i]) cons++;
         if (av[i][di] === 2) wants++;
+        else if (holDay[di] && holAvoid[i]) c += W.holRepeat;
         weeks[weekOf[di]]++;
       }
       c += W.weekendDev * Math.pow(w - tW[i], 2);
@@ -598,7 +632,7 @@ var Scheduler = (function () {
   function num(v, def) { var n = parseFloat(v); return isNaN(n) ? def : n; }
 
   /* statistics + warnings for any assignment (manual or auto) */
-  function analyze(days, holidays, employees, avail, assignment, vacations, prevTail) {
+  function analyze(days, holidays, employees, avail, assignment, vacations, prevTail, holAvoid) {
     var newSet = {}; employees.forEach(function (e) { if (e.isNew) newSet[e.name] = 1; });
     var startOf = {}; employees.forEach(function (e) { if (e.start) startOf[e.name] = e.start; });
     var consecSet = {}; employees.forEach(function (e) { if (e.consec) consecSet[e.name] = 1; });
@@ -621,11 +655,14 @@ var Scheduler = (function () {
         if (!st) { stats[who] = st = { name: who, total: 0, weekend: 0, consecutive: 0, wants: 0, blocked: 0, emptyWeeks: 0, min: 0, max: 99, dates: [] }; }
         st.total++; st.dates.push(di);
         if (isWeekend(d, holidays)) st.weekend++;
+        if (holAvoid && holAvoid.indexOf(who) >= 0 && holidays.indexOf(d) >= 0 && !(avail[who] && avail[who][d] === 'W'))
+          warnings.push({ type: 'soft', date: d, text: who + ' עבד/ה בחג הקודם' });
         var v = avail[who] && avail[who][d];
         if (v === 'W') st.wants++;
         if (v === 'B') { st.blocked++; warnings.push({ type: 'blocked', date: d, text: who + ' חסם/ה את היום הזה' }); }
         if (vacations && vacations[who] && vacations[who][d]) warnings.push({ type: 'blocked', date: d, text: who + ' בחופשה מאושרת' });
         if (startOf[who] && d < startOf[who]) warnings.push({ type: 'blocked', date: d, text: who + ' מתחיל/ה רק ב-' + startOf[who].split('-').reverse().slice(0, 2).join('/') });
+        else if (startOf[who] && isWeekend(d, holidays) && d < firstMonthEnd(startOf[who])) warnings.push({ type: 'blocked', date: d, text: who + ' בחודש הראשון לעבודה, בלי סופ"ש' });
       }
       if (n === 2 && arr[0] && arr[1] && newSet[arr[0]] && newSet[arr[1]]) warnings.push({ type: 'newpair', date: d, text: 'שני חדשים ביחד: ' + arr[0] + ', ' + arr[1] });
     });
@@ -650,7 +687,7 @@ var Scheduler = (function () {
     return { stats: stats, warnings: warnings };
   }
 
-  return { solve: solve, analyze: analyze, listDays: listDays, addDays: addDays, dow: dow, isWeekend: isWeekend, slotsFor: slotsFor };
+  return { solve: solve, analyze: analyze, listDays: listDays, firstMonthEnd: firstMonthEnd, addDays: addDays, dow: dow, isWeekend: isWeekend, slotsFor: slotsFor };
 })();
 if (typeof module !== 'undefined') module.exports = Scheduler;
 
@@ -711,7 +748,89 @@ function boot(d){
   ['perSel','perSel2'].forEach(function(id){$(id).innerHTML=opts;$(id).value=d.view.periodId});
   $('perNote').textContent=d.view.current?'':'את צופה בתקופה קודמת. שינויים כאן לא משפיעים על ההגדרות של התקופה הנוכחית.';
   setDirty(false);respDirty={};
-  empDraft=null;renderSched();renderResp();renderEmps();renderSett();renderReqs();renderSen();
+  empDraft=null;renderSched();renderResp();renderEmps();renderSett();renderReqs();renderSen();renderBackup();
+}
+/* ---------- גיבוי ---------- */
+function renderBackup(){var b=D.backup||{};$('bkLast').textContent=b.last?'גיבוי אחרון: '+b.last:'עוד לא בוצע גיבוי';
+  $('bkLink').classList.toggle('hide',!b.folderUrl);if(b.folderUrl)$('bkLink').href=b.folderUrl}
+$('bkNow').onclick=function(){var b=this;b.disabled=true;b.textContent='מגבה...';
+  run('adminBackupNow',PW).then(function(r){D.backup=r;renderBackup();toast('הגיבוי נשמר')}).catch(fail).then(function(){b.disabled=false;b.textContent='גיבוי עכשיו'})};
+/* ---------- ספירת חגים ---------- */
+/** מי עבד בחג האחרון שלפני התקופה (כולל ימי חג צמודים, כמו ראש השנה) */
+function lastHolWorkers(){
+  var h=D.holHist||{},all=[];Object.keys(h).forEach(function(n){h[n].forEach(function(d){if(all.indexOf(d)<0)all.push(d)})});
+  if(!all.length)return [];all.sort();var last=all[all.length-1],lim=new Date(last+'T12:00:00Z');lim.setUTCDate(lim.getUTCDate()-3);lim=lim.toISOString().slice(0,10);
+  return Object.keys(h).filter(function(n){return h[n].some(function(d){return d>=lim})});
+}
+function fmtY(d){var p=d.split('-');return (+p[2])+'/'+(+p[1])+'/'+p[0].slice(2)}
+function renderHol(){
+  var hist=D.holHist||{},H=hol(),list={};
+  activeEmps().forEach(function(e){list[e.name]=(hist[e.name]||[]).slice()});
+  var cur={};H.forEach(function(d){(A[d]||[]).filter(Boolean).forEach(function(n){if(list[n]){list[n].push(d);cur[n]=1}})});
+  var all=[];Object.keys(list).forEach(function(n){list[n].sort();list[n].forEach(function(d){if(all.indexOf(d)<0)all.push(d)})});all.sort();
+  var prevHol=all.filter(function(d){return H.indexOf(d)<0}),lastPrev=prevHol[prevHol.length-1];
+  var names=Object.keys(list).sort(function(a,b){return list[a].length-list[b].length||a.localeCompare(b,'he')});
+  $('holCard').classList.toggle('hide',!all.length&&!H.length);
+  $('holT').innerHTML='<tr><th style="text-align:right">שם</th><th>סה"כ</th><th>בתקופה הזו</th><th style="text-align:right">תאריכים</th></tr>'+names.map(function(n){
+    var L=list[n],repeat=cur[n]&&lastHolWorkers().indexOf(n)>=0;
+    return '<tr><td class="nm"><span class="dot" style="background:'+esc(color(n))+'"></span>'+esc(n)+'</td><td>'+L.length+'</td><td class="'+(repeat?'warn-t':'')+'"'+(repeat?' title="עבד/ה גם בחג הקודם"':'')+'>'+(cur[n]?L.filter(function(d){return H.indexOf(d)>=0}).length:'-')+'</td><td style="text-align:right" class="muted">'+L.map(function(d){return '<span'+(d===lastPrev?' class="warn-t"':'')+'>'+fmtY(d)+'</span>'}).join(', ')+'</td></tr>'}).join('');
+}
+/* ---------- תמונה לוואטסאפ ---------- */
+$('waBtn').onclick=function(){
+  var ds=days();if(!ds.length)return;
+  var W=1080,pad=24,cw=(W-pad*2)/7,first=Scheduler.dow(ds[0]),weeks=Math.ceil((first+ds.length)/7),maxN=0;
+  ds.forEach(function(d){maxN=Math.max(maxN,(A[d]||[]).filter(Boolean).length)});
+  var ch=46+Math.max(1,maxN)*44,top=pad+70,H=top+38+weeks*ch+pad;
+  var cv=document.createElement('canvas');cv.width=W;cv.height=H;var c=cv.getContext('2d');
+  c.direction='rtl';c.fillStyle='#fff';c.fillRect(0,0,W,H);
+  c.fillStyle='#14514a';c.font='bold 34px Arial, sans-serif';c.textAlign='right';
+  c.fillText(String(D.settings.title||'').replace('הגשת אילוצים','סידור עבודה')||'סידור עבודה',W-pad,pad+34);
+  c.font='22px Arial, sans-serif';c.fillStyle='#555';c.fillText(fmt(ds[0])+' עד '+fmt(ds[ds.length-1]),W-pad,pad+64);
+  c.textAlign='center';c.font='bold 20px Arial, sans-serif';c.fillStyle='#333';
+  HEB.forEach(function(h,i){c.fillText(h,W-pad-(i+0.5)*cw,top+26)});
+  function rr(x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+  ds.forEach(function(d,i){
+    var k=first+i,col=k%7,row=Math.floor(k/7),x=W-pad-(col+1)*cw+3,y=top+38+row*ch+3,w=cw-6,h=ch-6,wk=Scheduler.isWeekend(d,hol());
+    rr(x,y,w,h,10);c.fillStyle=wk?'#f6f1e7':'#f7f9f8';c.fill();c.strokeStyle='#d9dedc';c.lineWidth=1.5;c.stroke();
+    c.textAlign='right';c.font='bold 20px Arial, sans-serif';c.fillStyle='#333';c.fillText(fmt(d),x+w-10,y+28);
+    if(hol().indexOf(d)>=0){c.textAlign='left';c.font='bold 16px Arial, sans-serif';c.fillStyle='#b5651d';c.fillText('חג',x+10,y+27)}
+    (A[d]||[]).filter(Boolean).forEach(function(n,j){
+      var bx=x+8,by=y+40+j*44,bw=w-16,bh=36,col2=color(n);rr(bx,by,bw,bh,8);c.fillStyle=col2;c.fill();
+      c.fillStyle=textOn(col2);c.textAlign='center';var fs=20;c.font='bold '+fs+'px Arial, sans-serif';
+      while(c.measureText(n).width>bw-10&&fs>11){fs--;c.font='bold '+fs+'px Arial, sans-serif'}
+      c.fillText(n,bx+bw/2,by+bh/2+fs/2.8)});
+  });
+  cv.toBlob(function(blob){
+    var name='סידור '+ds[0]+'.png',file;try{file=new File([blob],name,{type:'image/png'})}catch(e){}
+    if(file&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:'סידור עבודה'}).catch(function(){});return}
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+    toast('התמונה ירדה. אפשר לשלוח אותה בוואטסאפ.')
+  },'image/png');
+};
+/* ---------- סינון לפי עובד ---------- */
+function fillFilter(){
+  var sel=$('empFilter'),cur=sel.value,names=activeEmps().map(function(e){return e.name});
+  if(names.indexOf(cur)<0)cur='';
+  sel.innerHTML='<option value="">כל העובדים</option>'+names.map(function(n){return '<option'+(n===cur?' selected':'')+'>'+esc(n)+'</option>'}).join('');
+  sel.value=cur;return cur;
+}
+$('empFilter').onchange=function(){renderSched();if(this.value)$('empSum').scrollIntoView({block:'nearest'})};
+$('showAllDays').onchange=function(){renderSched()};
+function renderEmpSum(an){
+  var F=$('empFilter').value,box=$('empSum');box.classList.toggle('hide',!F);if(!F){box.innerHTML='';return}
+  var s=an.stats[F]||{total:0,weekend:0,wants:0,consecutive:0,emptyWeeks:0},ds=days();
+  var mine=ds.filter(function(d){return (A[d]||[]).indexOf(F)>=0});
+  var asked=ds.filter(function(d){return val(F,d)==='W'}).length,blocked=ds.filter(function(d){return val(F,d)==='B'}).length;
+  var part={};mine.forEach(function(d){(A[d]||[]).forEach(function(o){if(o&&o!==F)part[o]=(part[o]||0)+1})});
+  var e=activeEmps().filter(function(x){return x.name===F})[0]||{};
+  var r=D.responses[F],note=r&&r.note;
+  box.innerHTML='<b style="font-size:17px">'+esc(F)+'</b>'+(e.isNew?'<span class="newtag">חדש</span>':'')+
+    '<div style="margin-top:4px">'+s.total+' משמרות ('+(e.min||0)+'-'+(e.max||'')+'), '+s.weekend+' סופ"ש'+(asked?', קיבל/ה '+s.wants+' מתוך '+asked+' רוצה':'')+', '+blocked+' חסימות'+
+    (s.consecutive?', <span class="warn-t">'+s.consecutive+' רצופים</span>':'')+(s.emptyWeeks?', <span class="warn-t">'+s.emptyWeeks+' שבועות ריקים</span>':'')+(r?'':', <span class="muted">לא הגיש/ה אילוצים</span>')+'</div>'+
+    (Object.keys(part).length?'<div class="muted" style="margin-top:4px">עובד/ת עם: '+Object.keys(part).sort(function(a,b){return part[b]-part[a]}).map(function(o){return esc(o)+' '+part[o]}).join(', ')+'</div>':'')+
+    (note?'<div style="margin-top:4px">הערה: '+esc(note)+'</div>':'')+
+    '<div class="sl">'+(mine.length?mine.map(function(d){return '<span data-go="'+d+'">'+HEB[Scheduler.dow(d)]+' '+fmt(d)+'</span>'}).join(''):'<span class="muted">אין משמרות</span>')+'</div>';
+  [].forEach.call(box.querySelectorAll('[data-go]'),function(x){x.onclick=function(){selDay=x.dataset.go;renderSched();var c=$('grid').querySelector('.cell[data-d="'+selDay+'"]');if(c)c.scrollIntoView({block:'center'})}});
 }
 /* ---------- חשיפה: עם מי כל עובד חדש עבד ---------- */
 function renderExpo(){
@@ -767,7 +886,8 @@ function renderSched(){
     if(keys.some(function(k){return t[k].length})){
       pr.innerHTML='<div class="prevrow"><b>סוף התקופה הקודמת:</b>'+keys.map(function(k){return '<span>'+HEB[Scheduler.dow(k)]+' '+fmt(k)+': '+(t[k].length?t[k].map(function(n){var c=color(n);return '<span class="pc" style="background:'+c+';color:'+textOn(c)+'">'+esc(n)+'</span>'}).join(' '):'-')+'</span>'}).join('')+'</div>';
     }}
-  var g=$('grid');g.innerHTML='';
+  var F=fillFilter(),g=$('grid');g.innerHTML='';
+  g.classList.toggle('only',!!F&&!$('showAllDays').checked);
   HEB.forEach(function(h){var e=document.createElement('div');e.className='dh';e.textContent=h;g.appendChild(e)});
   var ds=days();if(!ds.length)return;
   for(var i=0;i<Scheduler.dow(ds[0]);i++){var e=document.createElement('div');e.className='cell empty';g.appendChild(e)}
@@ -782,6 +902,9 @@ function renderSched(){
     cell.appendChild(top);
     var av=document.createElement('div');av.className='av';av.textContent=canCnt+' זמינים'+(wantCnt?', '+wantCnt+' רוצים':'');cell.appendChild(av);
     for(var k=0;k<n;k++)cell.appendChild(slotSelect(d,k,di,ds));
+    if(F){var mine=(A[d]||[]).indexOf(F)>=0;cell.classList.add(mine?'hl':'dim');
+      var v=val(F,d),tg=document.createElement('div');tg.className='ftag '+v;
+      tg.textContent=F+': '+({W:'רוצה',C:'יכול',B:'חוסם',N:'לא הגיש',V:'חופשה / טרם התחיל'})[v];cell.appendChild(tg)}
     g.appendChild(cell);
   });
   renderSide();
@@ -837,7 +960,7 @@ function slotSelect(d,k,di,ds){
   return s;
 }
 function renderSide(){
-  var ds=days(),emps=activeEmps(),an=Scheduler.analyze(ds,hol(),emps,avail(),A,VAC,prevTail());
+  var ds=days(),emps=activeEmps(),an=Scheduler.analyze(ds,hol(),emps,avail(),A,VAC,prevTail(),lastHolWorkers());
   // stats
   var hasPrev=!!D.prev;
   var h='<tr><th style="text-align:right">שם</th><th>סה"כ</th><th>סופ"ש</th>'+(hasPrev?'<th title="סופ&quot;שים בשתי התקופות הקודמות">סופ"ש 2 חודשים קודמים</th>':'')+'<th>רוצה</th><th title="כמה משמרות קיבל/ה בימים שסימן/ה יכול">יכול</th><th>רצופים</th><th>שב\' ריקים</th></tr>';
@@ -847,7 +970,7 @@ function renderSide(){
     var nores=!D.responses[e.name];
     h+='<tr><td class="nm"><span class="dot" style="background:'+esc(e.color)+'"></span>'+esc(e.name)+(e.isNew?'<span class="newtag">חדש</span>':'')+(nores?' <span class="muted">(לא הגיש)</span>':'')+'</td><td class="'+tc+'" title="טווח: '+(e.min||'0')+'-'+(e.max||'')+'">'+s.total+'</td><td>'+s.weekend+'</td>'+(hasPrev?'<td class="muted">'+prevWk(e.name)+'</td>':'')+'<td title="קיבל/ה מתוך הימים שביקש/ה">'+(function(){var asked=ds.filter(function(d){return val(e.name,d)==='W'}).length;return asked?s.wants+'/'+asked:'-'})()+'</td><td>'+(s.canDays||0)+'</td><td class="'+(s.consecutive?'warn-t':'')+'"'+(s.consecWanted?' title="'+s.consecWanted+' רצופים בימי רוצה, מותר לפי ההגדרה של העובד/ת"':'')+'>'+s.consecutive+(s.consecWanted?' <span class="muted">+'+s.consecWanted+' ברוצה</span>':'')+'</td><td class="'+(s.emptyWeeks?'warn-t':'')+'">'+s.emptyWeeks+'</td></tr>';
   });
-  $('stats').innerHTML=h;renderExpo();
+  $('stats').innerHTML=h;renderExpo();renderEmpSum(an);renderHol();
   var notes=emps.filter(function(e){return D.responses[e.name]&&D.responses[e.name].note});
   $('notesCard').classList.toggle('hide',!notes.length);
   $('notes').innerHTML=notes.map(function(e){return '<div class="rq"><div class="t"><span class="dot" style="background:'+esc(e.color)+'"></span><b>'+esc(e.name)+':</b> '+esc(D.responses[e.name].note)+'</div></div>'}).join('');
@@ -885,7 +1008,7 @@ function auto(fromScratch){
   if(!$('inclMissing').checked&&missing===activeEmps().length){toast('אף עובד לא הגיש אילוצים עדיין',true);return}
   toast('מחשב שיבוץ...');
   setTimeout(function(){
-    var r=Scheduler.solve({days:ds,holidays:hol(),employees:emps,avail:avail(),fixed:fixed,includeMissing:$('inclMissing').checked,iterations:30,vacations:VAC,newNames:newNames,prevWeekend:D.prev?D.prev.weekend:null,prevTail:prevTail()});
+    var r=Scheduler.solve({days:ds,holidays:hol(),employees:emps,avail:avail(),fixed:fixed,includeMissing:$('inclMissing').checked,iterations:30,vacations:VAC,newNames:newNames,prevWeekend:D.prev?D.prev.weekend:null,prevTail:prevTail(),holAvoid:lastHolWorkers()});
     A=r.assignment;ds.forEach(orderDay);setDirty(true);renderSched();
     ds.forEach(function(d){if(!O[d])O[d]=[];for(var k=0;k<2;k++)if(O[d][k]&&A[d][k]!==fixed[d][k])O[d][k]=null});
     var empty=0;ds.forEach(function(d){for(var k=0;k<Scheduler.slotsFor(d,hol());k++)if(!A[d][k])empty++});
