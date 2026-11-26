@@ -53,7 +53,7 @@ var API_ = {
   sendSetupCode: sendSetupCode, setPasswordWithCode: setPasswordWithCode,
   adminLoad: adminLoad, adminSaveSettings: adminSaveSettings, adminSaveEmployees: adminSaveEmployees,
   adminSaveResponse: adminSaveResponse, adminSaveSchedule: adminSaveSchedule, adminResolveVacation: adminResolveVacation,
-  adminSetRequestStatus: adminSetRequestStatus, adminResolveSwap: adminResolveSwap, adminSeniority: adminSeniority, adminChangePassword: adminChangePassword,
+  adminSetRequestStatus: adminSetRequestStatus, adminResolveSwap: adminResolveSwap, adminSeniority: adminSeniority, adminBackupNow: adminBackupNow, emailMyShifts: emailMyShifts, adminChangePassword: adminChangePassword,
   adminExport: adminExport, adminSetExtension: adminSetExtension, adminSetCurrentPeriod: adminSetCurrentPeriod,
   adminDeletePeriod: adminDeletePeriod, adminResetPassword: adminResetPassword, adminListVersions: adminListVersions
 };
@@ -436,6 +436,8 @@ function adminLoad(pw, periodId) {
     requests: readRequests_(),
     seniority: sen,
     pairHist: pairHistory_(pid, view.start),
+    holHist: holidayHistory_(pid, view.start),
+    backup: backupInfo_(),
     url: appUrl_(),
     adminUrl: adminUrl_(),
     scriptUrl: (function () { try { return ScriptApp.getService().getUrl(); } catch (e) { return ''; } })(),
@@ -529,7 +531,9 @@ function adminSaveSchedule(pw, periodId, data, orig, published, baseVersion, for
     var meta = pid === s.periodId ? { start: s.start, end: s.end, holidays: s.holidays } : (cur ? cur.m : null);
     if (cur && (cur.published || published)) snapshot_(pid, cur, published && !cur.published ? 'לפני פרסום' : 'לפני שמירה של האחראית');
     var updated = writeSchedule_(pid, data || {}, orig || {}, !!published, meta);
-    return { ok: true, updated: updated };
+    var copyErr = '';
+    if (published && !(cur && cur.published)) { try { publishedCopy_(pid); } catch (e) { copyErr = String(e.message || e); Logger.log('published copy failed: ' + e); } }
+    return { ok: true, updated: updated, copyErr: copyErr };
   });
 }
 
@@ -591,13 +595,15 @@ function adminChangePassword(pw, newPw) {
 
 function adminExport(pw, periodId) {
   checkPw_(pw);
+  return exportPeriod_(getSS_(), periodId);
+}
+function exportPeriod_(ss, periodId) {
   var cs = readSettings_();
   var pid = periodId || cs.periodId;
   var sched = readSchedule_(pid) || { a: {}, o: {} };
   var s = pid === cs.periodId ? cs : (function () { var m = metaOf_(pid, sched); return { periodId: pid, start: m.start, end: m.end, holidays: m.holidays }; })();
   var color = colorMap_();
   var days = listDays_(s.start, s.end);
-  var ss = getSS_();
   var label = fmtFull_(s.start) + '-' + fmtFull_(s.end);
   var heads = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
@@ -713,6 +719,7 @@ function installTriggers_() {
 }
 /** רץ כל בוקר: יום לפני הסגירה וביום הסגירה, מייל למי שעוד לא הגיש */
 function dailyJob() {
+  try { backupIfDue_(false); } catch (e) { Logger.log('backup failed: ' + e); }
   seniorityCheck_(true);
   var s = readSettings_();
   if (!s.reminders || !s.open || !s.deadline) return;
@@ -959,6 +966,154 @@ function pairHistory_(pid, before) {
     }
   } catch (e) { Logger.log('pair history failed: ' + e); }
   return out;
+}
+
+/* ================= כל המשמרות ליומן: קובץ יומן במייל ================= */
+function emailMyShifts(name, token, periodId) {
+  var me = verifyEmployee_(name, token);
+  if (!me.email) throw new Error('אין כתובת מייל רשומה. פנו לאחראית.');
+  var c = CacheService.getScriptCache(), ck = 'ics_' + hash_(me.name);
+  if (c.get(ck)) throw new Error('כבר נשלח לפני רגע. בדקו את המייל (גם בספאם).');
+  var sc = readSchedule_(periodId);
+  if (!sc || !sc.published) throw new Error('הסידור לא מפורסם');
+  var pub = schedPublic_(periodId, sc), s = readSettings_(), hol = pub.holidays || [];
+  var mine = Object.keys(sc.a).filter(function (d) { return isIso_(d) && (sc.a[d] || []).indexOf(me.name) >= 0; }).sort();
+  if (!mine.length) throw new Error('אין לך משמרות בתקופה הזו.');
+  var esc = function (t) { return String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); };
+  var stamp = Utilities.formatDate(new Date(), 'UTC', "yyyyMMdd'T'HHmmss'Z'");
+  var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//shifts//he', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'BEGIN:VTIMEZONE', 'TZID:Asia/Jerusalem', 'BEGIN:STANDARD', 'DTSTART:19701025T020000', 'TZOFFSETFROM:+0300', 'TZOFFSETTO:+0200', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
+    'BEGIN:DAYLIGHT', 'DTSTART:19700327T020000', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0300', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1FR', 'END:DAYLIGHT', 'END:VTIMEZONE'];
+  var lines = [];
+  mine.forEach(function (d) {
+    var dw = new Date(d + 'T12:00:00Z').getUTCDay(), wk = dw === 5 || dw === 6 || hol.indexOf(d) >= 0;
+    var st = wk ? s.wkStart : s.shiftStart, en = wk ? s.wkEnd : s.shiftEnd;
+    var partner = (sc.a[d] || []).filter(function (x) { return x && x !== me.name; });
+    var k = (sc.a[d] || []).indexOf(me.name), orig = ((sc.o || {})[d] || [])[k];
+    var desc = (partner.length ? 'עם ' + partner.join(', ') : 'משמרת לבד') + (orig ? ' | במקום ' + orig : '');
+    L.push('BEGIN:VEVENT', 'UID:' + d + '-' + hash_(me.name).slice(0, 10) + '@shifts', 'DTSTAMP:' + stamp, 'SUMMARY:' + esc('משמרת מיון ילדים'), 'DESCRIPTION:' + esc(desc));
+    if (st && en) {
+      var endD = en <= st ? addDaysIso_(d, 1) : d;
+      L.push('DTSTART;TZID=Asia/Jerusalem:' + d.replace(/-/g, '') + 'T' + st.replace(':', '') + '00',
+        'DTEND;TZID=Asia/Jerusalem:' + endD.replace(/-/g, '') + 'T' + en.replace(':', '') + '00');
+    } else L.push('DTSTART;VALUE=DATE:' + d.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + addDaysIso_(d, 1).replace(/-/g, ''));
+    L.push('END:VEVENT');
+    lines.push(dayName_(d) + ' ' + fmtD_(d) + (st && en ? ' ' + st + '-' + en : '') + ' (' + desc + ')');
+  });
+  L.push('END:VCALENDAR');
+  var blob = Utilities.newBlob(L.join('\r\n'), 'text/calendar', 'משמרות.ics');
+  MailApp.sendEmail(me.email, 'המשמרות שלך: ' + fmtD_(pub.start) + ' עד ' + fmtD_(pub.end),
+    'מצורף קובץ יומן עם ' + mine.length + ' המשמרות שלך.\n' +
+    'באייפון (אפליקציית Mail): לוחצים על הקובץ המצורף ואז "הוסף הכל".\n' +
+    'במחשב: פותחים את הקובץ, או מייבאים אותו ביומן גוגל (הגדרות > ייבוא).\n\n' + lines.join('\n') +
+    '\n\nאם יש החלפה אחר כך, היא לא תתעדכן ביומן לבד.\n\nמערכת הסידור - מיון ילדים', { attachments: [blob] });
+  c.put(ck, '1', 60);
+  return { ok: true, count: mine.length, email: me.email };
+}
+
+/* ================= גיבוי אוטומטי: עותק של הגיליון כל 3 ימים ================= */
+var BACKUP_KEEP_ = 30, BACKUP_EVERY_DAYS_ = 3;
+function backupFolder_() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('BACKUP_FOLDER');
+  if (id) { try { var f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  var f2 = DriveApp.createFolder('גיבויים - סידור עבודה');
+  props.setProperty('BACKUP_FOLDER', f2.getId());
+  return f2;
+}
+function subFolder_(parent, name) {
+  var it = parent.getFoldersByName(name);
+  return it.hasNext() ? it.next() : parent.createFolder(name);
+}
+/** ביום האחרון של החודש: גיבוי קבוע שלא נמחק */
+function monthlyBackupIfDue_() {
+  var now = new Date(), today = Utilities.formatDate(now, 'Asia/Jerusalem', 'yyyy-MM-dd');
+  var tomorrow = Utilities.formatDate(new Date(now.getTime() + 24 * 3600 * 1000), 'Asia/Jerusalem', 'yyyy-MM-dd');
+  if (today.slice(0, 7) === tomorrow.slice(0, 7)) return;
+  var props = PropertiesService.getScriptProperties(), key = 'MONTHLY_' + today.slice(0, 7);
+  if (props.getProperty(key)) return;
+  var ss = getSS_(), folder = subFolder_(backupFolder_(), 'גיבויים חודשיים (לא נמחקים)');
+  DriveApp.getFileById(ss.getId()).makeCopy(ss.getName() + ' - סוף חודש ' + today.slice(5, 7) + '-' + today.slice(0, 4), folder);
+  props.setProperty(key, '1');
+}
+/** בכל פרסום: קובץ קבוע עם הסידור כפי שפורסם (ואילוצי התקופה) */
+function publishedCopy_(pid) {
+  var sc = readSchedule_(pid), m = periodMeta_(pid, sc);
+  var name = 'סידור ' + fmtFull_(m.start) + '-' + fmtFull_(m.end) + ' - כפי שפורסם ' + Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd.MM.yyyy HH:mm');
+  var ss = SpreadsheetApp.create(name);
+  exportPeriod_(ss, pid);
+  var first = ss.getSheets()[0];
+  if (ss.getSheets().length > 2 && first.getLastRow() === 0) ss.deleteSheet(first);
+  DriveApp.getFileById(ss.getId()).moveTo(subFolder_(backupFolder_(), 'סידורים שפורסמו (לא נמחקים)'));
+}
+function backupIfDue_(force) {
+  try { monthlyBackupIfDue_(); } catch (e) { Logger.log('monthly backup failed: ' + e); }
+  var props = PropertiesService.getScriptProperties(), last = props.getProperty('LAST_BACKUP');
+  if (!force && last && (Date.now() - new Date(last).getTime()) < (BACKUP_EVERY_DAYS_ * 24 - 2) * 3600 * 1000) return null;
+  var ss = getSS_(), folder = backupFolder_();
+  var stamp = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyy-MM-dd HH:mm');
+  DriveApp.getFileById(ss.getId()).makeCopy(ss.getName() + ' - גיבוי ' + stamp, folder);
+  var files = [], it = folder.getFiles();
+  while (it.hasNext()) files.push(it.next());
+  files.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
+  files.slice(BACKUP_KEEP_).forEach(function (f) { f.setTrashed(true); });
+  props.setProperty('LAST_BACKUP', new Date().toISOString());
+  return stamp;
+}
+function backupInfo_() {
+  var props = PropertiesService.getScriptProperties(), last = props.getProperty('LAST_BACKUP'), id = props.getProperty('BACKUP_FOLDER');
+  return { last: last ? Utilities.formatDate(new Date(last), 'Asia/Jerusalem', 'dd/MM/yyyy HH:mm') : '',
+    folderUrl: id ? 'https://drive.google.com/drive/folders/' + id : '' };
+}
+function adminBackupNow(pw) {
+  checkPw_(pw);
+  try { backupIfDue_(true); }
+  catch (e) { throw new Error('הגיבוי נכשל. כנראה צריך לאשר הרשאה חדשה: פותחים את Apps Script, בוחרים בפונקציה backupNow ולוחצים Run. (' + e.message + ')'); }
+  return backupInfo_();
+}
+/** להרצה ידנית מתוך Apps Script, פעם אחת אחרי העדכון, כדי לאשר את הרשאת הדרייב */
+function backupNow() { backupIfDue_(true); Logger.log('הגיבוי נשמר בתיקייה: ' + backupInfo_().folderUrl); }
+
+/* ================= חגים: מי עבד באילו חגים, בסידורים שפורסמו ================= */
+function holidayHistory_(pid, before) {
+  var out = {};
+  try {
+    var reg = readPeriodRegistry_(), rows = vals_(getSheet_(SH.schedules));
+    for (var i = 1; i < rows.length; i++) {
+      var p = rows[i][0];
+      if (!p || p === pid || rows[i][2] !== 'TRUE') continue;
+      var hol = (reg[p] && reg[p].holidays) || [];
+      if (!hol.length) continue;
+      var d = {};
+      try { d = JSON.parse(rows[i][1] || '{}'); } catch (err) { continue; }
+      var a = d && d.a ? d.a : d;
+      hol.forEach(function (date) {
+        if (before && date >= before) return;
+        ((a || {})[date] || []).filter(Boolean).forEach(function (n) { (out[n] = out[n] || []).push(date); });
+      });
+    }
+  } catch (e) { Logger.log('holiday history failed: ' + e); }
+  return out;
+}
+
+/* ================= סביבת בדיקה ================= */
+/** מריצים רק בעותק של הגיליון ששמו כולל "בדיקה". מנתק מהגיליון האמיתי, עוצר תזכורות, ומוחק מיילים של עובדים אמיתיים */
+function setupTest() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss || ss.getName().indexOf('בדיקה') < 0) throw new Error('עצרתי: שם הגיליון חייב לכלול את המילה "בדיקה". זה כנראה הגיליון האמיתי.');
+  var props = PropertiesService.getScriptProperties();
+  props.setProperty('SSID', ss.getId());
+  if (!props.getProperty('ADMIN_PW')) props.setProperty('ADMIN_PW', hash_(INITIAL_ADMIN_PASSWORD)); // בעותק ההגדרות הפנימיות לא מועתקות
+  SS_ = null; SHEETS_ = {};
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  var sh = getSheet_(SH.employees), rows = sh.getDataRange().getDisplayValues(), cleared = [];
+  for (var i = 1; i < rows.length; i++) {
+    if (rows[i][0] && String(rows[i][0]).indexOf('בדיקה') < 0 && rows[i][1]) { sh.getRange(i + 1, 2).setValue(''); cleared.push(rows[i][0]); }
+  }
+  var s = readSettings_();
+  s.siteUrl = '';
+  if (String(s.title).indexOf('[בדיקה]') < 0) s.title = '[בדיקה] ' + s.title;
+  writeSettings_(settingsToRow_(s));
+  Logger.log('סביבת הבדיקה מוכנה. מחקתי מיילים של: ' + cleared.join(', ') + '. קישור: ' + ScriptApp.getService().getUrl());
 }
 
 /** הימים שבהם יהיו שני חדשים ביחד אם הבקשה תבוצע */
@@ -1359,12 +1514,21 @@ function notify_(emp, subject, body) {
   } catch (e) { Logger.log('mail failed: ' + e); }
 }
 /** הקישור לאתר העובדים: אתר GitHub אם הוגדר, אחרת הקישור של Apps Script */
+var DEFAULT_SITE_URL_ = 'https://pedserek-maker.github.io/Shifts/';
+/** כתובת האתר: מההגדרות, ואם ריק, כתובת GitHub הקבועה (חוץ מבסביבת בדיקה) */
+function siteBase_() {
+  var u = '';
+  try { u = String(readSettings_().siteUrl || '').trim(); } catch (e) {}
+  if (!u) { try { if (getSS_().getName().indexOf('בדיקה') < 0) u = DEFAULT_SITE_URL_; } catch (e) {} }
+  if (u && !/\/$/.test(u)) u = u.replace(/\/(index|admin)\.html$/i, '') + '/';
+  return u;
+}
 function appUrl_() {
-  try { var s = readSettings_(); if (s.siteUrl) return s.siteUrl; } catch (e) {}
+  var u = siteBase_(); if (u) return u;
   try { return ScriptApp.getService().getUrl() || ''; } catch (e) { return ''; }
 }
 function adminUrl_() {
-  try { var s = readSettings_(); if (s.siteUrl) return s.siteUrl + 'admin.html'; } catch (e) {}
+  var u = siteBase_(); if (u) return u + 'admin.html';
   return appUrl_() + '?page=admin';
 }
 function checkPw_(pw) {
