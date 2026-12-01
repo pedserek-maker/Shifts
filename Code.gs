@@ -53,7 +53,7 @@ var API_ = {
   sendSetupCode: sendSetupCode, setPasswordWithCode: setPasswordWithCode,
   adminLoad: adminLoad, adminSaveSettings: adminSaveSettings, adminSaveEmployees: adminSaveEmployees,
   adminSaveResponse: adminSaveResponse, adminSaveSchedule: adminSaveSchedule, adminResolveVacation: adminResolveVacation,
-  adminSetRequestStatus: adminSetRequestStatus, adminResolveSwap: adminResolveSwap, adminSeniority: adminSeniority, adminBackupNow: adminBackupNow, emailMyShifts: emailMyShifts, adminChangePassword: adminChangePassword,
+  adminSetRequestStatus: adminSetRequestStatus, adminResolveSwap: adminResolveSwap, adminSeniority: adminSeniority, setMyTz: setMyTz, adminBackupNow: adminBackupNow, emailMyShifts: emailMyShifts, adminChangePassword: adminChangePassword,
   adminExport: adminExport, adminSetExtension: adminSetExtension, adminSetCurrentPeriod: adminSetCurrentPeriod,
   adminDeletePeriod: adminDeletePeriod, adminResetPassword: adminResetPassword, adminListVersions: adminListVersions
 };
@@ -211,8 +211,32 @@ function getMyData(name, email, withPublic) {
     published: listPublished_(),
     colors: colorMap_(),
     ids: idsMap_(),
+    myTz: emp.tz || '',
     today: todayShift_()
   };
+}
+/** בדיקת ספרת ביקורת של תעודת זהות ישראלית */
+function validTz_(tz) {
+  tz = String(tz || '').replace(/\D/g, '');
+  if (tz.length < 5 || tz.length > 9 || /^0+$/.test(tz)) return '';
+  tz = ('000000000' + tz).slice(-9);
+  var sum = 0;
+  for (var i = 0; i < 9; i++) { var d = +tz[i] * (i % 2 + 1); sum += d > 9 ? d - 9 : d; }
+  return sum % 10 === 0 ? tz : '';
+}
+/** העובד מזין את התעודה של עצמו, פעם אחת. אחר כך רק האחראית משנה */
+function setMyTz(name, token, tz) {
+  return withLock_(function () {
+    var emp = verifyEmployee_(name, token);
+    if (emp.tz) throw new Error('תעודת הזהות כבר שמורה. לתיקון פנו לאחראית.');
+    var ok = validTz_(tz);
+    if (!ok) throw new Error('מספר תעודת הזהות לא תקין. בדקו שהקלדתם את כל 9 הספרות, כולל ספרת הביקורת.');
+    var sh = getSheet_(SH.employees), rows = sh.getDataRange().getDisplayValues();
+    for (var i = 1; i < rows.length; i++) {
+      if (norm_(rows[i][0]) === emp.name) { sh.getRange(i + 1, 14).setNumberFormat('@').setValue(ok); return { ok: true, tz: ok, ids: idsMap_() }; }
+    }
+    throw new Error('השם לא נמצא ברשימת העובדים');
+  });
 }
 /** תעודות זהות: רק לעובדים מחוברים (לא בנתונים הציבוריים) */
 function idsMap_() {

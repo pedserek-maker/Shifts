@@ -148,6 +148,13 @@
   <div id="pubOnly" class="card hide"><h2>הסידור שפורסם</h2><select class="persel" data-persel></select><div class="cal sch" id="sched0"></div></div>
 
   <div id="appArea" class="hide">
+    <div id="tzBox" class="hide" style="background:#fff8e6;border:2px solid #f0b429;padding:12px 14px;border-radius:12px;margin-bottom:10px">
+      <b>הזינו את מספר תעודת הזהות שלכם</b> <span class="muted">(בשביל הארוחות במשמרת)</span>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><input id="tzIn" inputmode="numeric" dir="ltr" maxlength="9" placeholder="9 ספרות" style="flex:1;min-width:140px;font-size:18px;letter-spacing:1px">
+        <button class="btn" id="tzSave">שמירה</button><button class="btn3" id="tzLater">אחר כך</button></div>
+      <div class="msg" id="tzMsg"></div>
+      <div class="muted" style="font-size:13px;margin-top:4px">אחרי השמירה, תיקון רק דרך האחראית.</div>
+    </div>
     <div id="incBanner" class="hide" style="background:var(--block);color:#fff;font-weight:700;padding:12px 14px;border-radius:12px;margin-bottom:10px;cursor:pointer"></div>
     <div class="tabs">
       <button data-t="cons" class="on">אילוצים</button>
@@ -247,7 +254,7 @@
       <div id="vList"></div>
     </div>
   </div>
-<div class="ver">גרסה 8.17 (1/12)</div>
+<div class="ver">גרסה 8.18 (1/12)</div>
 </main>
 <div id="topAlert" role="alert"></div>
 <div class="bar" id="bar"><div class="in"><button class="btn" id="save">שליחת אילוצים</button></div></div>
@@ -417,6 +424,7 @@ function enterWith(r,token,isRefresh){
   {
     me={name:r.name,token:token};store('shift_name',r.name);store('shift_token',token);
     if(r.ids)idsData=r.ids;if(r.today)todayData=r.today;renderIds();
+    if('myTz' in r){myTz=r.myTz;$('tzBox').classList.toggle('hide',!!myTz||tzLater)}
     $('loadingCard').classList.add('hide');$('loginCard').classList.add('hide');$('pubOnly').classList.add('hide');$('appArea').classList.remove('hide');
     $('hello').textContent='שלום '+r.name;
     canSubmit=r.canSubmit;pubs=r.published||[];
@@ -529,7 +537,15 @@ function gcalLink(d,partner,orig){
   return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('משמרת מיון ילדים')+'&dates='+dates+'&ctz=Asia/Jerusalem&details='+encodeURIComponent(det);
 }
 /* ---------- תעודות זהות ---------- */
-var idsData={},todayData=null;
+var idsData={},todayData=null,myTz=null,tzLater=false;
+function validTz(v){v=String(v||'').replace(/\D/g,'');if(v.length<5||v.length>9||/^0+$/.test(v))return '';v=('000000000'+v).slice(-9);
+  var s=0;for(var i=0;i<9;i++){var d=+v[i]*(i%2+1);s+=d>9?d-9:d}return s%10===0?v:''}
+$('tzLater').onclick=function(){tzLater=true;$('tzBox').classList.add('hide')};
+$('tzSave').onclick=function(){var b=this,v=validTz($('tzIn').value);
+  if(!v){msg($('tzMsg'),'err','המספר לא תקין. בדקו שהקלדתם את כל 9 הספרות, כולל ספרת הביקורת.');return}
+  b.disabled=true;run('setMyTz',me.name,me.token,v).then(function(r){myTz=r.tz;idsData=r.ids||idsData;renderIds();
+    msg($('tzMsg'),'ok','נשמר, תודה!');setTimeout(function(){$('tzBox').classList.add('hide')},1500)})
+  .catch(function(e){msg($('tzMsg'),'err',e.message)}).then(function(){b.disabled=false})};
 function idChip(n){var id=idsData[n];return id?'<button class="idnum" data-copy="'+esc(id)+'">'+esc(id)+'</button>':'<span class="muted">לא הוזנה</span>'}
 function renderIds(){
   var t=todayData,h='';
