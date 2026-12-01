@@ -40,6 +40,14 @@
   .tabs{display:flex;gap:4px;background:#fff;border-radius:12px;padding:4px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);position:sticky;top:6px;z-index:5}
   .tabs button{flex:1;background:transparent;color:var(--muted);padding:10px 4px;font-size:15px;position:relative}
   .tabs button.on{background:var(--pri);color:#fff}
+  .idrow{display:flex;align-items:center;gap:8px;padding:9px 4px;border-bottom:1px solid #eee;flex-wrap:wrap}
+  .idrow.sub{padding-top:2px;color:var(--muted);font-size:14px;border-bottom:1px solid #eee}
+  .idrow .idnum{margin-right:auto;background:#eef6f3;color:var(--pri);border-radius:8px;padding:6px 12px;font-size:17px;font-weight:700;letter-spacing:1px;direction:ltr;font-variant-numeric:tabular-nums}
+  .idrow .muted{margin-right:auto}
+  .idrow .idgrp{margin-right:auto;display:inline-flex;align-items:center;gap:6px}
+  .idrow .idfor{font-size:13px;color:var(--pri);font-weight:700}
+  .idrow .idgrp .idnum{margin-right:0}
+  .dot{display:inline-block;width:12px;height:12px;border-radius:50%}
   .badge{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:var(--block);color:#fff;font-size:11px;margin-inline-start:4px;padding:0 4px}
   .brushes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px}
   .brush{padding:12px 6px;border:2px solid var(--line);background:#fff;color:var(--ink);font-weight:700}
@@ -146,6 +154,7 @@
       <button data-t="sched">הסידור</button>
       <button data-t="swap">החלפות<span class="badge hide" id="swapBadge"></span></button>
       <button data-t="vac">חופשה</button>
+      <button data-t="ids">ת״ז</button>
     </div>
 
     <!-- אילוצים -->
@@ -176,9 +185,20 @@
         <select class="persel" data-persel></select>
         <h3 style="margin-top:0">המשמרות שלי</h3>
         <div id="mine"></div>
+        <div id="icsRow" style="margin:10px 0"><button class="btn2" id="icsBtn">כל המשמרות ליומן (נשלח למייל)</button><div class="msg" id="icsMsg"></div></div>
         <h3>כל הסידור</h3>
         <div class="cal sch" id="sched"></div>
       </div>
+    </div>
+
+    <!-- תעודות זהות -->
+    <div class="card hide" id="t-ids">
+      <h2>היום במשמרת <span class="muted" id="todayDate" style="font-weight:400"></span></h2>
+      <div id="todayIds"></div>
+      <h2 style="margin-top:18px">תעודות זהות</h2>
+      <input id="idSearch" type="search" placeholder="חיפוש לפי שם" style="width:100%;margin-bottom:8px">
+      <div id="idList"></div>
+      <p class="muted" style="margin-top:8px">לחיצה על מספר מעתיקה אותו.</p>
     </div>
 
     <!-- החלפות -->
@@ -228,7 +248,7 @@
       <div id="vList"></div>
     </div>
   </div>
-<div class="ver">גרסה 8.5 (17/11)</div>
+<div class="ver">גרסה 8.16 (1/12)</div>
 </main>
 <div id="topAlert" role="alert"></div>
 <div class="bar" id="bar"><div class="in"><button class="btn" id="save">שליחת אילוצים</button></div></div>
@@ -315,6 +335,8 @@ function initPublic(d){
 /* מטמון: מציגים מיד את הנתונים מהכניסה הקודמת, ומעדכנים ברקע */
 function loadJSON(k){try{return JSON.parse(load(k)||'null')}catch(e){return null}}
 function saveJSON(k,v){try{store(k,JSON.stringify(v))}catch(e){}}
+/* תעודות זהות לא נשמרות בזיכרון הטלפון, רק מוצגות אחרי טעינה מהשרת */
+function cacheMe(r){var c={};for(var k in r)if(k!=='ids')c[k]=r[k];saveJSON('shift_cache',c)}
 function showPublic(d){initPublic(d);if(schedule){$('pubOnly').classList.remove('hide');renderGrid($('sched0'))}}
 (function(){
   var ln=load('shift_name'),lt=load('shift_token');
@@ -324,7 +346,7 @@ function showPublic(d){initPublic(d);if(schedule){$('pubOnly').classList.remove(
     if(fromCache){try{initPublic(cached.pub);enterWith(cached,lt)}catch(e){fromCache=false}}
     if(!fromCache){$('loginCard').classList.add('hide');$('loadingCard').classList.remove('hide');}
     run('getMyData',ln,lt,true).then(function(r){
-      saveJSON('shift_cache',r);initPublic(r.pub);
+      cacheMe(r);initPublic(r.pub);
       if(fromCache){if(!dirty)enterWith(r,lt,true)}else enterWith(r,lt);
     }).catch(function(err){
       if(fromCache&&String(err.message).indexOf('AUTH')<0)return; // אין רשת: נשארים עם מה שמוצג
@@ -387,7 +409,7 @@ $('go').onclick=function(){
 $('pw').onkeydown=function(e){if(e.key==='Enter')$('go').click()};
 function logout(){store('shift_token','');store('shift_cache','');location.reload()}
 function enter(name,token,silent){
-  run('getMyData',name,token,true).then(function(r){saveJSON('shift_cache',r);if(r.pub)initPublic(r.pub);enterWith(r,token)}).catch(function(err){
+  run('getMyData',name,token,true).then(function(r){cacheMe(r);if(r.pub)initPublic(r.pub);enterWith(r,token)}).catch(function(err){
     if(String(err.message).indexOf('AUTH')>=0){store('shift_token','');nameChosen();if(!silent)msg($('loginMsg'),'err','נא להתחבר מחדש')}
     else msg($('loginMsg'),'err',err.message);
   });
@@ -395,6 +417,7 @@ function enter(name,token,silent){
 function enterWith(r,token,isRefresh){
   {
     me={name:r.name,token:token};store('shift_name',r.name);store('shift_token',token);
+    if(r.ids)idsData=r.ids;if(r.today)todayData=r.today;renderIds();
     $('loadingCard').classList.add('hide');$('loginCard').classList.add('hide');$('pubOnly').classList.add('hide');$('appArea').classList.remove('hide');
     $('hello').textContent='שלום '+r.name;
     canSubmit=r.canSubmit;pubs=r.published||[];
@@ -427,7 +450,7 @@ function refresh(){return run('getMyData',me.name,me.token).then(function(r){app
 
 [].forEach.call(document.querySelectorAll('.tabs button'),function(b){b.onclick=function(){showTab(b.dataset.t)}});
 function showTab(t){tab=t;[].forEach.call(document.querySelectorAll('.tabs button'),function(b){b.classList.toggle('on',b.dataset.t===t)});
-  ['cons','sched','swap','vac'].forEach(function(x){$('t-'+x).classList.toggle('hide',x!==t)});
+  ['cons','sched','swap','vac','ids'].forEach(function(x){$('t-'+x).classList.toggle('hide',x!==t)});
   if(me&&reqs)renderSwapBadge();
   $('bar').style.display=(t==='cons'&&canSubmit)?'block':'none';}
 
@@ -494,6 +517,7 @@ function renderSched(){
   $('mine').innerHTML=m.length?m.map(function(d){var k=slots(d).indexOf(me.name),o=origOf(d,k),partner=slots(d).filter(function(x){return x&&x!==me.name});
     return '<div class="item"><div class="t"><b>'+dn(d)+'</b>'+(o?' <small>החלפת את '+esc(o)+'</small>':'')+(partner.length?'<small>עם '+esc(partner.join(', '))+'</small>':'')+'</div><a class="btn2 btn-s" style="text-decoration:none" target="_blank" href="'+gcalLink(d,partner,o)+'">ליומן</a><button class="btn2 btn-s" data-give="'+d+'">החלפה</button></div>'}).join(''):'<div class="empty-note">אין לך משמרות בתקופה הזו.</div>';
 
+  $('icsRow').classList.toggle('hide',!m.length);
   [].forEach.call($('mine').querySelectorAll('[data-give]'),function(b){b.onclick=function(){showTab('swap');setMode(false);$('giveSel').value=b.dataset.give;swapPick=null;renderCands()}});
 }
 
@@ -506,6 +530,31 @@ function gcalLink(d,partner,orig){
   var det=(partner.length?'עם '+partner.join(', '):'משמרת לבד')+(orig?' | במקום '+orig:'');
   return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('משמרת מיון ילדים')+'&dates='+dates+'&ctz=Asia/Jerusalem&details='+encodeURIComponent(det);
 }
+$('icsBtn').onclick=function(){var b=this;b.disabled=true;msg($('icsMsg'),'','');
+  run('emailMyShifts',me.name,me.token,schedule.periodId).then(function(r){
+    msg($('icsMsg'),'ok','נשלח ל-'+r.email+'. באייפון: פותחים את המייל באפליקציית Mail, לוחצים על הקובץ המצורף ואז "הוסף הכל".')})
+  .catch(function(e){msg($('icsMsg'),'err',e.message)}).then(function(){b.disabled=false})};
+/* ---------- תעודות זהות ---------- */
+var idsData={},todayData=null;
+function idChip(n){var id=idsData[n];return id?'<button class="idnum" data-copy="'+esc(id)+'">'+esc(id)+'</button>':'<span class="muted">לא הוזנה</span>'}
+function renderIds(){
+  var t=todayData,h='';
+  $('todayDate').textContent=t?'('+HEB_DAYS[new Date(t.date+'T12:00:00').getDay()]+"' "+fmt(t.date)+')':'';
+  var a=(t&&t.a||[]).filter(Boolean);
+  if(!a.length)h='<div class="empty-note">אין משמרת היום בסידור שפורסם.</div>';
+  else (t.a||[]).forEach(function(n,k){if(!n)return;var o=t.o&&t.o[k];
+    var sw=o&&o!==n;
+    h+='<div class="idrow"><span class="dot" style="background:'+esc(colors[n]||'#ccc')+'"></span><b>'+esc(n)+'</b>'+(sw?' <span class="muted" style="margin:0">(במקום '+esc(o)+')</span>':'')+(sw?'<span class="idgrp"><span class="idfor">ת״ז של '+esc(o)+':</span>'+idChip(o)+'</span>':idChip(n))+'</div>'});
+  $('todayIds').innerHTML=h;
+  var q=($('idSearch').value||'').trim();
+  var names=Object.keys(idsData).filter(function(n){return !q||n.indexOf(q)>=0}).sort(function(x,y){return x.localeCompare(y,'he')});
+  $('idList').innerHTML=names.length?names.map(function(n){return '<div class="idrow"><span class="dot" style="background:'+esc(colors[n]||'#ccc')+'"></span>'+esc(n)+idChip(n)+'</div>'}).join(''):'<div class="empty-note">'+(Object.keys(idsData).length?'לא נמצא':'טוען...')+'</div>';
+  [].forEach.call(document.querySelectorAll('#t-ids [data-copy]'),function(b){b.onclick=function(){copyId(b)}});
+}
+function copyId(b){var v=b.dataset.copy,done=function(){var o=b.textContent;b.textContent='הועתק';setTimeout(function(){b.textContent=o},1200)};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(done,function(){fallbackCopy(v);done()});else{fallbackCopy(v);done()}}
+function fallbackCopy(v){var t=document.createElement('textarea');t.value=v;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();try{document.execCommand('copy')}catch(e){}t.remove()}
+$('idSearch').oninput=renderIds;
 /* ---------- swaps ---------- */
 function renderSwapBadge(){var n=incomingReqs().length;var ib=$('incBanner');ib.classList.toggle('hide',!n||tab==='swap');
   document.querySelector('.tabs button[data-t=swap]').style.color=n&&tab!=='swap'?'var(--block)':'';}
