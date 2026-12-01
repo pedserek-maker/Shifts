@@ -185,7 +185,6 @@
         <select class="persel" data-persel></select>
         <h3 style="margin-top:0">המשמרות שלי</h3>
         <div id="mine"></div>
-        <div id="icsRow" style="margin:10px 0"><button class="btn2" id="icsBtn">כל המשמרות ליומן (נשלח למייל)</button><div class="msg" id="icsMsg"></div></div>
         <h3>כל הסידור</h3>
         <div class="cal sch" id="sched"></div>
       </div>
@@ -248,7 +247,7 @@
       <div id="vList"></div>
     </div>
   </div>
-<div class="ver">גרסה 8.16 (1/12)</div>
+<div class="ver">גרסה 8.17 (1/12)</div>
 </main>
 <div id="topAlert" role="alert"></div>
 <div class="bar" id="bar"><div class="in"><button class="btn" id="save">שליחת אילוצים</button></div></div>
@@ -517,7 +516,6 @@ function renderSched(){
   $('mine').innerHTML=m.length?m.map(function(d){var k=slots(d).indexOf(me.name),o=origOf(d,k),partner=slots(d).filter(function(x){return x&&x!==me.name});
     return '<div class="item"><div class="t"><b>'+dn(d)+'</b>'+(o?' <small>החלפת את '+esc(o)+'</small>':'')+(partner.length?'<small>עם '+esc(partner.join(', '))+'</small>':'')+'</div><a class="btn2 btn-s" style="text-decoration:none" target="_blank" href="'+gcalLink(d,partner,o)+'">ליומן</a><button class="btn2 btn-s" data-give="'+d+'">החלפה</button></div>'}).join(''):'<div class="empty-note">אין לך משמרות בתקופה הזו.</div>';
 
-  $('icsRow').classList.toggle('hide',!m.length);
   [].forEach.call($('mine').querySelectorAll('[data-give]'),function(b){b.onclick=function(){showTab('swap');setMode(false);$('giveSel').value=b.dataset.give;swapPick=null;renderCands()}});
 }
 
@@ -530,10 +528,6 @@ function gcalLink(d,partner,orig){
   var det=(partner.length?'עם '+partner.join(', '):'משמרת לבד')+(orig?' | במקום '+orig:'');
   return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('משמרת מיון ילדים')+'&dates='+dates+'&ctz=Asia/Jerusalem&details='+encodeURIComponent(det);
 }
-$('icsBtn').onclick=function(){var b=this;b.disabled=true;msg($('icsMsg'),'','');
-  run('emailMyShifts',me.name,me.token,schedule.periodId).then(function(r){
-    msg($('icsMsg'),'ok','נשלח ל-'+r.email+'. באייפון: פותחים את המייל באפליקציית Mail, לוחצים על הקובץ המצורף ואז "הוסף הכל".')})
-  .catch(function(e){msg($('icsMsg'),'err',e.message)}).then(function(){b.disabled=false})};
 /* ---------- תעודות זהות ---------- */
 var idsData={},todayData=null;
 function idChip(n){var id=idsData[n];return id?'<button class="idnum" data-copy="'+esc(id)+'">'+esc(id)+'</button>':'<span class="muted">לא הוזנה</span>'}
