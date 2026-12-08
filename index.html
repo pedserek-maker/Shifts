@@ -104,6 +104,7 @@
   .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   #topAlert{position:fixed;top:10px;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:520px;background:var(--block);color:#fff;font-weight:700;padding:12px 14px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:30;display:none;line-height:1.5}
   #topAlert.on{display:block}
+  #topAlert.ok{background:var(--pri)}
   .ver{text-align:center;color:#b0b8b6;font-size:11px;margin:18px 0 0}
   .empty-note{color:var(--muted);font-size:14px;padding:8px 0}
   .persel{margin-bottom:12px}
@@ -254,7 +255,7 @@
       <div id="vList"></div>
     </div>
   </div>
-<div class="ver">גרסה 8.18 (1/12)</div>
+<div class="ver">גרסה 8.21 (8/12)</div>
 </main>
 <div id="topAlert" role="alert"></div>
 <div class="bar" id="bar"><div class="in"><button class="btn" id="save">שליחת אילוצים</button></div></div>
@@ -440,7 +441,7 @@ function enterWith(r,token,isRefresh){
     $('closedMsg').style.display='none';$('editor').classList.remove('hide');
     if(!canSubmit){$('closedMsg').style.display='block';$('closedMsg').textContent='הגשת האילוצים לתקופה הזו סגורה. פספסת? פנה/י לאחראית שתפתח לך. אפשר לצפות בסידור, להחליף משמרות ולבקש חופשה.';$('editor').classList.add('hide')}
     var inc=incomingReqs();
-    var go=inc.length?'swap':(!canSubmit&&cur?'sched':'cons');
+    var go='sched';
     var pid=inc.length?inc[0].details.period:(cur&&cur.periodId);
     if(isRefresh){go=tab;if(preSched&&pubs.some(function(p){return p.periodId===preSched.periodId}))pid=preSched.periodId}
     showTab(go);
@@ -482,7 +483,7 @@ function renderCal(){
   var b=blocks();$('cnt').textContent=b+'/'+shownMax+' חסימות';$('cnt').classList.toggle('full',b>=shownMax);
 }
 /* הודעה שקופצת בראש המסך ונעלמת לבד */
-function topAlert(t){var a=$('topAlert');a.textContent=t;a.classList.add('on');clearTimeout(a._t);a._t=setTimeout(function(){a.classList.remove('on')},5000);a.onclick=function(){a.classList.remove('on')}}
+function topAlert(t,ok){var a=$('topAlert');a.textContent=t;a.classList.toggle('ok',!!ok);a.classList.add('on');clearTimeout(a._t);a._t=setTimeout(function(){a.classList.remove('on')},ok?7000:5000);a.onclick=function(){a.classList.remove('on')}}
 function tap(d){
   var cur=values[d]||'C',nv=(cur===brush)?'C':brush;
   if(nv==='B'&&cur!=='B'&&blocks()>=myMax){topAlert('הגעת למקסימום החסימות. צריך עוד? פנו לאחראית. בהיעדרות ממושכת יש לעדכן את האחראית מוקדם ככל האפשר.');return}
@@ -493,8 +494,9 @@ function tap(d){
 $('save').onclick=function(){
   $('save').disabled=true;msg($('formMsg'),'info','שולח...');
   run('submitResponse',me.name,me.token,values,$('consNote').value).then(function(r){
-    dirty=false;msg($('formMsg'),'ok','האילוצים נשמרו ('+r.updated+'). '+r.blocks+' חסימות. אפשר לחזור ולעדכן עד סגירת ההגשה.');
-  }).catch(function(e){msg($('formMsg'),'err',e.message)}).then(function(){$('save').disabled=false});
+    dirty=false;msg($('formMsg'),'','');
+    topAlert('האילוצים נשלחו בהצלחה ('+r.updated+'). '+r.blocks+' חסימות. אפשר לחזור ולעדכן עד סגירת ההגשה.',true);
+  }).catch(function(e){msg($('formMsg'),'','');topAlert(e.message)}).then(function(){$('save').disabled=false});
 };
 window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();e.returnValue=''}});
 
