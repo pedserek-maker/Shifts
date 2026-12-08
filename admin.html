@@ -350,7 +350,7 @@
     <div class="row"><input id="newPw" type="password" placeholder="סיסמה חדשה"><button class="btn2" id="chPw">עדכון</button></div>
   </div>
 </section>
-<div style="text-align:center;color:#b0b8b6;font-size:11px;margin:18px 0 0">גרסה 8.14 (1/12)</div>
+<div style="text-align:center;color:#b0b8b6;font-size:11px;margin:18px 0 0">גרסה 8.22 (8/12)</div>
 </main>
 </div>
 
@@ -394,7 +394,10 @@ var Scheduler = (function () {
     want: -6,
     wantFair: 140,
     newPair: 600,
-    holRepeat: 2000 // עבד/ה בחג הקודם ומשובץ/ת שוב בחג בלי שסימן/ה רוצה
+    holRepeat: 2000, // עבד/ה בחג הקודם ומשובץ/ת שוב בחג בלי שסימן/ה רוצה
+    holWkSameWeek: 1000, // חג באמצע השבוע וגם סופ"ש/חג נוסף באותו שבוע (גם אם סימן/ה רוצה)
+    multiWeekend: 80, // יותר מסופ"ש/חג אחד בתקופה, על כל אחד נוסף (גם אם סימן/ה רוצה)
+    backToBack: 60 // סופ"שים בשבועות צמודים, כולל הסופ"ש האחרון של התקופה הקודמת (גם אם סימן/ה רוצה)
   };
 
   /*
@@ -428,6 +431,12 @@ var Scheduler = (function () {
     var nWeeks = Math.ceil(days.length / 7);
     var weekendDay = days.map(function (d) { return isWeekend(d, hol); });
     var holDay = days.map(function (d) { return hol.indexOf(d) >= 0; });
+    var midHol = days.map(function (d, di) { return holDay[di] && dow(d) !== 5 && dow(d) !== 6; });
+    // מי עבד בסופ"ש האחרון של התקופה הקודמת (שישי/שבת שלפני תחילת התקופה)
+    var prevWknd = emps.map(function (e) {
+      if (!input.prevTail || !days.length) return false;
+      return [1, 2].some(function (k) { var d = addDays(days[0], -k); return (input.prevTail[d] || []).indexOf(e.name) >= 0; });
+    });
     var holAvoid = emps.map(function (e) { return (input.holAvoid || []).indexOf(e.name) >= 0; });
 
     // availability matrix: 0 block, 1 can, 2 want
@@ -500,11 +509,11 @@ var Scheduler = (function () {
       var n = onDays.length, c = 0;
       c += W.totalDev * Math.pow(n - target[i], 2);
       if (n < minS[i]) c += W.belowMin * (minS[i] - n);
-      var w = 0, cons = 0, wants = 0, weeks = [];
-      for (var x = 0; x < nWeeks; x++) weeks.push(0);
+      var w = 0, cons = 0, wants = 0, weeks = [], wkW = [], wkMid = [];
+      for (var x = 0; x < nWeeks; x++) { weeks.push(0); wkW.push(0); wkMid.push(false); }
       for (var j = 0; j < n; j++) {
         var di = onDays[j];
-        if (weekendDay[di]) w++;
+        if (weekendDay[di]) { w++; wkW[weekOf[di]]++; if (midHol[di]) wkMid[weekOf[di]] = true; }
         if (j > 0 && onDays[j - 1] === di - 1 && !(consecOK[i] && av[i][di] === 2 && av[i][di - 1] === 2)) cons++;
         if (di === 0 && lastPrev[i]) cons++;
         if (av[i][di] === 2) wants++;
@@ -512,6 +521,11 @@ var Scheduler = (function () {
         weeks[weekOf[di]]++;
       }
       c += W.weekendDev * Math.pow(w - tW[i], 2);
+      if (w > 1) c += W.multiWeekend * (w - 1);
+      for (x = 0; x < nWeeks; x++) {
+        if (wkMid[x] && wkW[x] > 1) c += W.holWkSameWeek * (wkW[x] - 1);
+        if (wkW[x] && (x === 0 ? prevWknd[i] : wkW[x - 1])) c += W.backToBack;
+      }
       c += W.consecutive * cons;
       c += W.want * wants;
       // שוויון ב"רוצה": כל אחד מקבל חלק דומה ממה שביקש. החוסר נקנס בריבוע, כך שמי שקיבל הכי מעט מקבל עדיפות.
@@ -682,6 +696,18 @@ var Scheduler = (function () {
       st.dates.forEach(function (di) { w[Math.floor(di / 7)]++; });
       st.weekCounts = w;
       st.emptyWeeks = w.filter(function (c) { return c === 0; }).length;
+      // סופ"שים: יותר מאחד, שבועות צמודים, חג וסופ"ש באותו שבוע
+      var wk = st.dates.filter(function (di) { return isWeekend(days[di], holidays); }), byW = {};
+      wk.forEach(function (di) { var x = Math.floor(di / 7); (byW[x] = byW[x] || []).push(di); });
+      if (wk.length > 1) warnings.push({ type: 'soft', date: days[wk[1]], text: k + ': יותר מסופ"ש/חג אחד בתקופה (' + wk.length + ')' });
+      Object.keys(byW).forEach(function (x) {
+        x = +x; var list = byW[x], d0 = days[list[0]];
+        var mid = list.some(function (di) { var d = days[di]; return holidays.indexOf(d) >= 0 && dow(d) !== 5 && dow(d) !== 6; });
+        if (mid && list.length > 1) warnings.push({ type: 'soft', date: days[list[1]], text: k + ': חג וסופ"ש באותו שבוע' });
+        if (x > 0 && byW[x - 1]) warnings.push({ type: 'soft', date: d0, text: k + ': שני סופ"שים ברצף' });
+        if (x === 0 && prevTail && [1, 2].some(function (n) { return (prevTail[addDays(days[0], -n)] || []).indexOf(k) >= 0; }))
+          warnings.push({ type: 'soft', date: d0, text: k + ': סופ"ש צמוד לסופ"ש האחרון של החודש הקודם' });
+      });
       if (st.total > st.max) warnings.push({ type: 'max', text: k + ': ' + st.total + ' משמרות, מעל המקסימום (' + st.max + ')' });
     });
     return { stats: stats, warnings: warnings };
