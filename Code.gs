@@ -17,7 +17,7 @@ var SH = {
   versions: 'גרסאות_סידור'
 };
 var EMP_HEADERS = ['שם', 'מייל', 'פעיל', 'מינימום משמרות', 'מקסימום משמרות', 'צבע', 'ותק', 'מקסימום חסימות', 'מתחיל מתאריך', 'הגשה פתוחה עד', 'סיסמה (מוצפנת)', 'בדיקת ותק', 'רצף ברוצה', 'ת"ז'];
-var RESP_HEADERS = ['תקופה', 'שם', 'מייל', 'עודכן', 'מספר חסימות', 'נתונים', 'הערה'];
+var RESP_HEADERS = ['תקופה', 'שם', 'מייל', 'עודכן', 'מספר חסימות', 'נתונים', 'הערה', 'שינויי אחראית'];
 var SCHED_HEADERS = ['תקופה', 'נתונים', 'פורסם', 'עודכן'];
 var REQ_HEADERS = ['מזהה', 'סוג', 'סטטוס', 'מבקש', 'מול', 'פרטים', 'הערה', 'נוצר', 'טופל'];
 var SETTING_KEYS = ['periodId', 'start', 'end', 'maxBlocks', 'holidays', 'open', 'title', 'emailNotify', 'deadline',
@@ -53,12 +53,12 @@ var API_ = {
   sendSetupCode: sendSetupCode, setPasswordWithCode: setPasswordWithCode,
   adminLoad: adminLoad, adminSaveSettings: adminSaveSettings, adminSaveEmployees: adminSaveEmployees,
   adminSaveResponse: adminSaveResponse, adminSaveSchedule: adminSaveSchedule, adminResolveVacation: adminResolveVacation,
-  adminSetRequestStatus: adminSetRequestStatus, adminResolveSwap: adminResolveSwap, adminSeniority: adminSeniority, setMyTz: setMyTz, adminBackupNow: adminBackupNow, emailMyShifts: emailMyShifts, adminChangePassword: adminChangePassword,
+  adminSetRequestStatus: adminSetRequestStatus, adminResolveSwap: adminResolveSwap, adminSeniority: adminSeniority, adminAddVacation: adminAddVacation, adminCheckResponses: adminCheckResponses, adminShowOverrides: adminShowOverrides, setMyTz: setMyTz, adminBackupNow: adminBackupNow, emailMyShifts: emailMyShifts, adminChangePassword: adminChangePassword,
   adminExport: adminExport, adminSetExtension: adminSetExtension, adminSetCurrentPeriod: adminSetCurrentPeriod,
   adminDeletePeriod: adminDeletePeriod, adminResetPassword: adminResetPassword, adminListVersions: adminListVersions
 };
 /** פעולות שרק קוראות נתונים (אפשר לקרוא כל לשונית פעם אחת) */
-var READONLY_ = { getPublicData: 1, getPublishedSchedule: 1, getMyData: 1, getLoginState: 1, adminLoad: 1, adminListVersions: 1 };
+var READONLY_ = { getPublicData: 1, getPublishedSchedule: 1, getMyData: 1, getLoginState: 1, adminLoad: 1, adminListVersions: 1, adminCheckResponses: 1 };
 function doPost(e) {
   var out;
   try {
@@ -195,13 +195,14 @@ function getMyData(name, email, withPublic) {
   var s = readSettings_();
   var r = readResponses_(s.periodId)[emp.name];
   var reqs = readRequests_().filter(function (q) {
+    if (q.type === 'vacation' && q.details && q.details.byAdmin) return false;
     return q.from === emp.name || q.to === emp.name || (q.type === 'give' && q.to === '*' && q.status === 'pending');
   });
   return {
     name: emp.name,
-    values: r ? r.values : null,
+    values: r && (r.submitted || Object.keys(r.own).length) ? r.own : null,
     note: r ? r.note : '',
-    updated: r ? r.updated : null,
+    updated: r && r.submitted ? r.updated : null,
     maxBlocks: emp.maxBlocks !== '' ? parseInt(emp.maxBlocks, 10) : s.maxBlocks,
     shownBlocks: Math.min(s.shownBlocks, emp.maxBlocks !== '' ? parseInt(emp.maxBlocks, 10) : s.maxBlocks),
     start: emp.start || '',
@@ -547,8 +548,61 @@ function adminSaveResponse(pw, periodId, name, values) {
   var pid = periodId || readSettings_().periodId;
   var emp = findEmployee_(name);
   if (!emp) throw new Error('עובד לא נמצא');
-  saveResponseRow_(pid, emp.name, emp.email, values || {});
-  return readResponses_(pid);
+  return withLock_(function () {
+    var cur = readResponses_(pid)[emp.name], own = cur ? cur.own : {}, submitted = cur && cur.submitted, adm = {};
+    Object.keys(values || {}).forEach(function (d) {
+      if (!isIso_(d)) return;
+      var base = own[d] || 'C';
+      if (values[d] !== base || (!submitted && values[d] !== 'C')) adm[d] = values[d];
+    });
+    var sh = getSheet_(SH.responses), rows = sh.getDataRange().getDisplayValues();
+    for (var i = 1; i < rows.length; i++) {
+      if (rows[i][0] === pid && norm_(rows[i][1]) === emp.name) { sh.getRange(i + 1, 8).setNumberFormat('@').setValue(JSON.stringify(adm)); if (MEMO_) delete MEMO_[sh.getName()]; return readResponses_(pid); }
+    }
+    // העובד/ת עוד לא הגיש/ה: שורה בלי תאריך עדכון (לא נחשב כהגשה) עם שינויי האחראית בלבד
+    sh.getRange(sh.getLastRow() + 1, 1, 1, 8).setNumberFormat('@').setValues([[pid, emp.name, emp.email || '', '', '0', '{}', '', JSON.stringify(adm)]]);
+    return readResponses_(pid);
+  });
+}
+/** בדיקה קלה: האילוצים העדכניים של התקופה (כדי לזהות שינויים של עובדים בזמן שהאחראית עובדת) */
+function adminCheckResponses(pw, periodId) {
+  checkPw_(pw);
+  return readResponses_(periodId || readSettings_().periodId);
+}
+/** האחראית מחליטה להציג לעובד/ת את השינויים שלה: הם הופכים לחלק מהאילוצים שלו/ה */
+function adminShowOverrides(pw, periodId, name) {
+  checkPw_(pw);
+  var pid = periodId || readSettings_().periodId;
+  return withLock_(function () {
+    var emp = findEmployee_(name);
+    if (!emp) throw new Error('עובד לא נמצא');
+    var sh = getSheet_(SH.responses), rows = sh.getDataRange().getDisplayValues();
+    for (var i = 1; i < rows.length; i++) {
+      if (rows[i][0] !== pid || norm_(rows[i][1]) !== emp.name) continue;
+      var own = {}, adm = {};
+      try { own = JSON.parse(rows[i][5] || '{}'); } catch (e) {}
+      try { adm = JSON.parse(rows[i][7] || '{}'); } catch (e) {}
+      Object.keys(adm).forEach(function (k) { own[k] = adm[k]; });
+      var blocks = Object.keys(own).filter(function (k) { return own[k] === 'B'; }).length;
+      sh.getRange(i + 1, 5, 1, 4).setNumberFormat('@').setValues([[String(blocks), JSON.stringify(own), rows[i][6] || '', '{}']]);
+      if (MEMO_) delete MEMO_[sh.getName()];
+      return readResponses_(pid);
+    }
+    throw new Error('אין שינויים לעובד/ת הזה/ו');
+  });
+}
+/** חופשה שהאחראית מוסיפה בעצמה: מאושרת מיד, בלי מייל, ולא מוצגת לעובד/ת */
+function adminAddVacation(pw, name, start, end, note) {
+  checkPw_(pw);
+  return withLock_(function () {
+    var emp = findEmployee_(name);
+    if (!emp) throw new Error('עובד לא נמצא');
+    if (!isIso_(start) || !isIso_(end) || start > end) throw new Error('טווח תאריכים לא תקין');
+    if (listDays_(start, end).length > 120) throw new Error('טווח ארוך מדי');
+    appendRequest_({ id: Utilities.getUuid().slice(0, 8), type: 'vacation', status: 'approved', from: emp.name, to: '',
+      details: { start: start, end: end, byAdmin: true }, note: note || '' });
+    return readRequests_();
+  });
 }
 
 /** פתיחת הגשה לעובד ספציפי עד תאריך (גם אחרי שההגשה נסגרה). date ריק = ביטול */
@@ -776,7 +830,7 @@ function dailyJob() {
   var resp = readResponses_(s.periodId);
   var p = s.deadline.split('-'), due = dayName_(s.deadline) + ' ' + (+p[2]) + '/' + (+p[1]);
   readEmployees_().forEach(function (e) {
-    if (!e.active || !e.email || resp[e.name]) return;
+    if (!e.active || !e.email || (resp[e.name] && resp[e.name].submitted)) return;
     if (e.start && e.start > s.end) return;
     try {
       MailApp.sendEmail(e.email, isDay ? 'היום נסגרת הגשת האילוצים' : 'תזכורת: מחר נסגרת הגשת האילוצים',
@@ -1457,9 +1511,12 @@ function readResponses_(periodId) {
   var out = {};
   for (var i = 1; i < rows.length; i++) {
     if (rows[i][0] !== periodId) continue;
-    var v = {};
+    var v = {}, adm = {};
     try { v = JSON.parse(rows[i][5] || '{}'); } catch (e) {}
-    out[norm_(rows[i][1])] = { values: v, updated: rows[i][3], blocks: parseInt(rows[i][4], 10) || 0, note: rows[i][6] || '' };
+    try { adm = JSON.parse(rows[i][7] || '{}'); } catch (e) {}
+    var merged = {}; Object.keys(v).forEach(function (k) { merged[k] = v[k]; }); Object.keys(adm).forEach(function (k) { merged[k] = adm[k]; });
+    // values = מה שהשיבוץ משתמש בו (כולל שינויי האחראית). own = מה שהעובד/ת הגיש/ה בעצמו/ה
+    out[norm_(rows[i][1])] = { values: merged, own: v, adm: adm, submitted: !!rows[i][3], updated: rows[i][3], blocks: parseInt(rows[i][4], 10) || 0, note: rows[i][6] || '' };
   }
   return out;
 }

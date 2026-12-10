@@ -66,6 +66,7 @@
   .mobonly{display:none}
   .cell.dim{opacity:.35}
   .cell.hl{box-shadow:0 0 0 3px var(--pri) inset}
+  td.v.adm{outline:2px dashed #7b4bb7;outline-offset:-3px}
   .ftag{font-size:12px;border-radius:6px;padding:1px 6px;display:inline-block;margin-top:3px}
   .ftag.W{background:#d7f0dc;color:#1d6b33}.ftag.C{background:#eef2f7;color:#445}.ftag.B{background:#fbdcdc;color:#a12}.ftag.N,.ftag.V{background:#f1f1f1;color:#777}
   #empSum{border:2px solid var(--pri);border-radius:10px;padding:10px;margin-bottom:10px}
@@ -183,6 +184,14 @@
 </head>
 <body>
 <div id="toast"></div>
+<div id="chgModal" class="hide" style="position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:21;display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto">
+  <div class="card" style="max-width:560px;width:100%;border:2px solid #f0b429">
+    <div class="row"><h2 style="margin:0">עובדים עדכנו אילוצים</h2><span class="sp"></span><button class="btn3" id="chgClose">אחר כך</button></div>
+    <p class="muted">השינויים האלה נעשו מאז שפתחת את הדף. הסידור שלך לא השתנה.</p>
+    <div id="chgList"></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="chgApply">לעדכן את הנתונים במסך</button></div>
+  </div>
+</div>
 <div id="verModal" class="hide" style="position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto">
   <div class="card" style="max-width:560px;width:100%">
     <div class="row"><h2 style="margin:0">גרסאות קודמות של הסידור</h2><span class="sp"></span><button class="btn3" id="verClose">סגירה</button></div>
@@ -241,11 +250,11 @@
     <div class="side">
       <div class="card det" id="det"><h3>פרטי יום</h3><div class="muted">לחצי על תאריך כדי לראות מי רוצה, מי יכול ומי חוסם.</div></div>
       <div class="card"><h2>מאזן משמרות</h2><div class="scrollx"><table id="stats"></table></div>
-        <div class="muted" style="margin-top:8px">סופ"ש = שישי, שבת וחג. רצופים = יום אחרי יום. שב' ריקים = שבועות בלי משמרת. רוצה = כמה ימי "רוצה" קיבל/ה מתוך כמה שביקש/ה. יכול = כמה משמרות קיבל/ה בימים שסימן/ה "יכול". סופ"ש 2 חודשים קודמים = סך הסופ"שים בשתי התקופות הקודמות, והשיבוץ האוטומטי מאזן לפיו.</div></div>
+        <div class="muted" style="margin-top:8px">סופ"ש = שישי, שבת וחג. רצופים = יום אחרי יום. שב' ריקים = שבועות בלי משמרת. רוצה = בכמה משמרות שובץ/ה בימים שסימן/ה "רוצה". יכול = כמה משמרות קיבל/ה בימים שסימן/ה "יכול". סופ"ש 2 חודשים קודמים = סך הסופ"שים בשתי התקופות הקודמות, והשיבוץ האוטומטי מאזן לפיו.</div></div>
       <div class="card"><h2>התראות <span id="wcount" class="muted"></span></h2><ul class="wl" id="warns"></ul></div>
+      <div class="card" id="notesCard"><h2>הערות מהעובדים</h2><div id="notes"></div></div>
       <div class="card hide" id="expCard"><h2>חשיפה של עובדים חדשים</h2><div class="scrollx"><table id="expo"></table></div>
         <div class="muted" style="margin-top:8px">כמה משמרות כל עובד/ת חדש/ה עשה/תה עם כל אחד, מתחילת העבודה (סידורים שפורסמו) כולל התקופה הזו. המספר הקטן = כמה מהן בתקופה הזו. אדום = עוד לא עבד/ה עם הוותיק/ה הזה/ו.</div></div>
-      <div class="card" id="notesCard"><h2>הערות מהעובדים</h2><div id="notes"></div></div>
     </div>
   </div>
   <div class="card" id="holCard"><h2>ספירת חגים</h2><div class="scrollx"><table id="holT"></table></div>
@@ -260,7 +269,7 @@
       <select id="perSel2" title="תקופה"></select>
       <span class="muted" id="respSum"></span>
       <span class="sp"></span>
-      <span class="muted">לחיצה על משבצת משנה אותה (יכול > רוצה > חוסם), למשל למי ששלח בווטסאפ. מישהו פספס את ההגשה? בחרי לו תאריך בעמודה "הגשה פתוחה לו עד".</span>
+      <span class="muted">לחיצה על משבצת משנה אותה (יכול > רוצה > חוסם). שינוי שלך מסומן במסגרת מקווקוות, והעובד/ת לא רואה אותו. כדי שיראה, לוחצים "להציג לעובד/ת" ליד השם. מישהו פספס את ההגשה? בחרי לו תאריך בעמודה "הגשה פתוחה לו עד".</span>
       <button class="btn" id="saveResp" disabled>שמירת שינויים</button>
     </div>
   </div>
@@ -270,6 +279,11 @@
 <!-- ============ REQUESTS ============ -->
 <section id="tab-reqs" class="hide">
   <div class="card"><h2>חופשות לאישור</h2><div id="vacPending"></div></div>
+  <div class="card"><h2>הוספת חופשה ידנית</h2>
+    <div class="row" style="flex-wrap:wrap;gap:8px"><select id="mvName"></select>
+      <label>מ-<input type="date" id="mvFrom"></label><label>עד <input type="date" id="mvTo"></label>
+      <input id="mvNote" placeholder="הערה (לא חובה)" style="flex:1;min-width:140px"><button class="btn" id="mvAdd">הוספה</button></div>
+    <p class="muted" style="margin:6px 0 0">החופשה נשמרת כמאושרת, והימים מסומנים "חופשה" בשיבוץ. העובד/ת לא רואה אותה באתר ולא מקבל/ת מייל.</p></div>
   <div class="card"><h2>חופשות שטופלו</h2><div id="vacApproved"></div></div>
   <div class="card"><h2>החלפות ומסירות שממתינות</h2><p class="muted">את יכולה לאשר החלפה או מסירה גם אם העובד השני עוד לא אישר. הסידור יתעדכן מיד, ושניהם יקבלו מייל (אם המיילים פעילים).</p><div id="swapPending"></div></div>
   <div class="card"><h2>יומן החלפות ומסירות</h2><p class="muted">החלפות מתבצעות אוטומטית כששני העובדים מאשרים, חוץ מהחלפה שתשבץ שני חדשים באותה משמרת: היא מחכה גם לאישור שלך. אם צריך לבטל החלפה, שני את הסידור ידנית בלשונית סידור.</p><div id="swapLog"></div></div>
@@ -350,7 +364,7 @@
     <div class="row"><input id="newPw" type="password" placeholder="סיסמה חדשה"><button class="btn2" id="chPw">עדכון</button></div>
   </div>
 </section>
-<div style="text-align:center;color:#b0b8b6;font-size:11px;margin:18px 0 0">גרסה 8.22 (8/12)</div>
+<div style="text-align:center;color:#b0b8b6;font-size:11px;margin:18px 0 0">גרסה 8.26 (10/12)</div>
 </main>
 </div>
 
@@ -504,11 +518,12 @@ var Scheduler = (function () {
       return w;
     });
 
-    function personCost(i, onDays) {
-      // onDays: sorted array of day indexes
+    function personCost(i, onDays, acc) {
+      // onDays: sorted array of day indexes. acc (לא חובה): מצטבר לפי סוג כלל, בשביל ההסבר
       var n = onDays.length, c = 0;
-      c += W.totalDev * Math.pow(n - target[i], 2);
-      if (n < minS[i]) c += W.belowMin * (minS[i] - n);
+      var add = function (k, v) { if (v) { c += v; if (acc) acc[k] = (acc[k] || 0) + v; } };
+      add('totalDev', W.totalDev * Math.pow(n - target[i], 2));
+      if (n < minS[i]) add('belowMin', W.belowMin * (minS[i] - n));
       var w = 0, cons = 0, wants = 0, weeks = [], wkW = [], wkMid = [];
       for (var x = 0; x < nWeeks; x++) { weeks.push(0); wkW.push(0); wkMid.push(false); }
       for (var j = 0; j < n; j++) {
@@ -517,38 +532,38 @@ var Scheduler = (function () {
         if (j > 0 && onDays[j - 1] === di - 1 && !(consecOK[i] && av[i][di] === 2 && av[i][di - 1] === 2)) cons++;
         if (di === 0 && lastPrev[i]) cons++;
         if (av[i][di] === 2) wants++;
-        else if (holDay[di] && holAvoid[i]) c += W.holRepeat;
+        else if (holDay[di] && holAvoid[i]) add('holRepeat', W.holRepeat);
         weeks[weekOf[di]]++;
       }
-      c += W.weekendDev * Math.pow(w - tW[i], 2);
-      if (w > 1) c += W.multiWeekend * (w - 1);
+      add('weekendDev', W.weekendDev * Math.pow(w - tW[i], 2));
+      if (w > 1) add('multiWeekend', W.multiWeekend * (w - 1));
       for (x = 0; x < nWeeks; x++) {
-        if (wkMid[x] && wkW[x] > 1) c += W.holWkSameWeek * (wkW[x] - 1);
-        if (wkW[x] && (x === 0 ? prevWknd[i] : wkW[x - 1])) c += W.backToBack;
+        if (wkMid[x] && wkW[x] > 1) add('holWkSameWeek', W.holWkSameWeek * (wkW[x] - 1));
+        if (wkW[x] && (x === 0 ? prevWknd[i] : wkW[x - 1])) add('backToBack', W.backToBack);
       }
-      c += W.consecutive * cons;
-      c += W.want * wants;
+      add('consecutive', W.consecutive * cons);
+      add('want', W.want * wants);
       // שוויון ב"רוצה": כל אחד מקבל חלק דומה ממה שביקש. החוסר נקנס בריבוע, כך שמי שקיבל הכי מעט מקבל עדיפות.
-      if (wantCap[i] > 0) c += W.wantFair * Math.pow(1 - Math.min(1, wants / wantCap[i]), 2);
-      for (x = 0; x < nWeeks; x++) if (!weeks[x] && availWeek[i][x]) c += W.emptyWeek;
+      if (wantCap[i] > 0) add('wantFair', W.wantFair * Math.pow(1 - Math.min(1, wants / wantCap[i]), 2));
+      for (x = 0; x < nWeeks; x++) if (!weeks[x] && availWeek[i][x]) add('emptyWeek', W.emptyWeek);
       return c;
     }
 
-    function totalCost(state) {
+    function totalCost(state, acc) {
       var per = emps.map(function () { return []; });
       var c = 0;
       for (var s = 0; s < slots.length; s++) {
         var w = state[s];
-        if (w === -1) c += W.unfilled;
+        if (w === -1) { c += W.unfilled; if (acc) acc.unfilled = (acc.unfilled || 0) + W.unfilled; }
         else if (w >= 0) per[w].push(slots[s].day);
       }
-      for (var i = 0; i < E; i++) { per[i].sort(function (a, b) { return a - b; }); c += personCost(i, per[i]); }
+      for (var i = 0; i < E; i++) { per[i].sort(function (a, b) { return a - b; }); c += personCost(i, per[i], acc); }
       // חדש עם חדש באותו יום
       for (s = 0; s + 1 < slots.length; s++) {
         if (slots[s].day !== slots[s + 1].day) continue;
         var n1 = state[s] >= 0 ? isNew[state[s]] : fixedNew[s];
         var n2 = state[s + 1] >= 0 ? isNew[state[s + 1]] : fixedNew[s + 1];
-        if (n1 && n2) c += W.newPair;
+        if (n1 && n2) { c += W.newPair; if (acc) acc.newPair = (acc.newPair || 0) + W.newPair; }
       }
       return c;
     }
@@ -636,6 +651,103 @@ var Scheduler = (function () {
       else out[d][sl.k] = best[s] >= 0 ? emps[best[s]].name : null;
     });
     return { assignment: out, cost: bestCost };
+
+    /* הסבר: ימים קשים, "רוצה" שלא התקבל ולמה, וחלופות כמעט שקולות */
+    function explain(st) {
+      var RULE = { unfilled: 'משמרת ריקה', holRepeat: 'חג ברצף', holWkSameWeek: 'חג וסופ"ש באותו שבוע', newPair: 'שני חדשים יחד',
+        belowMin: 'מתחת למינימום משמרות', wantFair: 'הוגנות ב"רוצה" מול אחרים', emptyWeek: 'שבוע בלי משמרת', multiWeekend: 'יותר מסופ"ש אחד בחודש',
+        consecutive: 'ימים רצופים', backToBack: 'סופ"שים ברצף', weekendDev: 'איזון סופ"שים', totalDev: 'איזון מספר המשמרות', want: 'פחות ימי "רוצה"' };
+      var res = { scarce: [], unmet: [], alts: [] };
+      try {
+        var who = function (i) { return emps[i].name; }, D = function (s) { return days[slots[s].day]; };
+        var baseAcc = {}, base = totalCost(st, baseAcc);
+        var why = function (acc) { // הכללים שנפגעים בחלופה, מהחמור לקל
+          var out = [];
+          Object.keys(acc).forEach(function (k) { var d = (acc[k] || 0) - (baseAcc[k] || 0); if (d > 8) out.push({ k: k, d: d }); });
+          Object.keys(baseAcc).forEach(function (k) { if (!(k in acc) && baseAcc[k] < -8) out.push({ k: k, d: -baseAcc[k] }); });
+          out.sort(function (p, q) { return q.d - p.d; });
+          return out.slice(0, 2).map(function (o) { return RULE[o.k] || o.k; });
+        };
+        var pParts = function (i) { var on = []; for (var t = 0; t < slots.length; t++) if (st[t] === i) on.push(slots[t].day); on.sort(function (p, q) { return p - q; }); var acc = {}; personCost(i, on, acc); return acc; };
+        var whoWhy = function (before, after) { // מה נפגע ולמי
+          var out = [];
+          Object.keys(after).forEach(function (i) {
+            var b = before[i], a = after[i], ks = {};
+            Object.keys(a).concat(Object.keys(b)).forEach(function (k) { ks[k] = 1; });
+            Object.keys(ks).forEach(function (k) { var d = (a[k] || 0) - (b[k] || 0); if (d > 8 && k !== 'want') out.push({ t: (RULE[k] || k) + ' (' + who(+i) + ')', d: d }); });
+          });
+          out.sort(function (p, q) { return q.d - p.d; });
+          return out.slice(0, 2).map(function (o) { return o.t; });
+        };
+        var tryAlt = function (sets) { // sets: [[slot, newWorker],...]
+          var old = sets.map(function (x) { return st[x[0]]; }), inv = {};
+          sets.forEach(function (x, j) { inv[x[1]] = 1; if (old[j] >= 0) inv[old[j]] = 1; });
+          var before = {}; Object.keys(inv).forEach(function (i) { before[i] = pParts(+i); });
+          sets.forEach(function (x) { st[x[0]] = x[1]; });
+          var ok = sets.every(function (x) { return validDay(st, x[0]); }), r = null;
+          if (ok) { var acc = {}, after = {}; Object.keys(inv).forEach(function (i) { after[i] = pParts(+i); });
+            var dlt = totalCost(st, acc) - base, w1 = whoWhy(before, after);
+            r = { delta: dlt, why: w1.length ? w1 : why(acc),
+            changes: sets.map(function (x, j) { return { date: D(x[0]), k: slots[x[0]].k, from: old[j] >= 0 ? who(old[j]) : '', to: who(x[1]) }; }) }; }
+          sets.forEach(function (x, j) { st[x[0]] = old[j]; });
+          return r;
+        };
+        // 1. ימים שכמעט אין מי שפנוי
+        var seen = {};
+        slots.forEach(function (sl) {
+          if (sl.fixed || seen[sl.day]) return; seen[sl.day] = 1;
+          var n = slots.filter(function (t) { return t.day === sl.day; }).length, names = [];
+          for (var i = 0; i < E; i++) if (av[i][sl.day] > 0) names.push(emps[i].name);
+          if (names.length <= n + 1) res.scarce.push({ date: days[sl.day], need: n, names: names });
+        });
+        // 2. "רוצה" שלא התקבל: מה היה נפגע אם כן
+        var freeIdx = []; slots.forEach(function (sl, s) { if (!sl.fixed) freeIdx.push(s); });
+        var unmet = [];
+        for (var i = 0; i < E; i++) {
+          var mine = freeIdx.filter(function (s) { return st[s] === i; });
+          days.forEach(function (d, di) {
+            if (av[i][di] !== 2) return;
+            var daySlots = freeIdx.filter(function (s) { return slots[s].day === di; });
+            if (!daySlots.length || daySlots.some(function (s) { return st[s] === i; })) return;
+            var best = null;
+            daySlots.forEach(function (s) {
+              var cur = st[s];
+              var opts = [[[s, i]]];
+              // מחליף עם אחד הימים שלו, רק אם הוא לא ביקש גם אותו (אחרת זו סתם בחירה בין שני ימי "רוצה")
+              if (cur >= 0) mine.forEach(function (m) { if (slots[m].day !== di && av[cur][slots[m].day] > 0 && av[i][slots[m].day] !== 2) opts.push([[s, i], [m, cur]]); });
+              opts.forEach(function (o) {
+                if (o.length === 1 && !eligible(st, s, i)) return;
+                var r = tryAlt(o); if (r && (!best || r.delta < best.delta)) best = r;
+              });
+            });
+            if (best) unmet.push({ name: who(i), date: d, delta: Math.round(best.delta), why: best.why, changes: best.changes });
+          });
+        }
+        unmet.sort(function (p, q) { return p.delta - q.delta; });
+        var perName = {};
+        res.unmet = unmet.filter(function (u) { perName[u.name] = (perName[u.name] || 0) + 1; return perName[u.name] <= 2; }).slice(0, 6);
+        // 3. דילמות: חלופה כמעט שקולה שנוגעת ב"רוצה" או בסופ"ש
+        var cands = [], free = freeIdx.filter(function (s) { return st[s] >= 0; });
+        for (var a = 0; a < free.length; a++) for (var b = a + 1; b < free.length; b++) {
+          var x = free[a], y = free[b], px = st[x], py = st[y];
+          if (px === py || slots[x].day === slots[y].day) continue;
+          if (av[py][slots[x].day] === 0 || av[px][slots[y].day] === 0) continue;
+          var touches = av[py][slots[x].day] === 2 || av[px][slots[y].day] === 2;
+          if (!touches) continue;
+          var r = tryAlt([[x, py], [y, px]]);
+          if (r && r.delta < 15) cands.push(r);
+        }
+        cands.sort(function (p, q) { return p.delta - q.delta; });
+        var usedD = {};
+        res.unmet.forEach(function (u) { u.changes.forEach(function (ch) { usedD[ch.date] = 1; }); });
+        cands.forEach(function (c) {
+          if (res.alts.length >= 3 || c.changes.some(function (ch) { return usedD[ch.date]; })) return;
+          c.changes.forEach(function (ch) { usedD[ch.date] = 1; });
+          c.delta = Math.round(c.delta); res.alts.push(c);
+        });
+      } catch (e) { res.error = String(e); }
+      return res;
+    }
   }
 
   function copyFixed(input) {
@@ -993,8 +1105,8 @@ function renderSide(){
   emps.forEach(function(e){
     var s=an.stats[e.name];var mn=parseFloat(e.min),mx=parseFloat(e.max);
     var tc=(!isNaN(mx)&&s.total>mx)||(!isNaN(mn)&&!(e.start&&e.start>ds[0])&&s.total<mn)?'bad-t':'';
-    var nores=!D.responses[e.name];
-    h+='<tr><td class="nm"><span class="dot" style="background:'+esc(e.color)+'"></span>'+esc(e.name)+(e.isNew?'<span class="newtag">חדש</span>':'')+(nores?' <span class="muted">(לא הגיש)</span>':'')+'</td><td class="'+tc+'" title="טווח: '+(e.min||'0')+'-'+(e.max||'')+'">'+s.total+'</td><td>'+s.weekend+'</td>'+(hasPrev?'<td class="muted">'+prevWk(e.name)+'</td>':'')+'<td title="קיבל/ה מתוך הימים שביקש/ה">'+(function(){var asked=ds.filter(function(d){return val(e.name,d)==='W'}).length;return asked?s.wants+'/'+asked:'-'})()+'</td><td>'+(s.canDays||0)+'</td><td class="'+(s.consecutive?'warn-t':'')+'"'+(s.consecWanted?' title="'+s.consecWanted+' רצופים בימי רוצה, מותר לפי ההגדרה של העובד/ת"':'')+'>'+s.consecutive+(s.consecWanted?' <span class="muted">+'+s.consecWanted+' ברוצה</span>':'')+'</td><td class="'+(s.emptyWeeks?'warn-t':'')+'">'+s.emptyWeeks+'</td></tr>';
+    var nores=!(D.responses[e.name]&&D.responses[e.name].submitted!==false);
+    h+='<tr><td class="nm"><span class="dot" style="background:'+esc(e.color)+'"></span>'+esc(e.name)+(e.isNew?'<span class="newtag">חדש</span>':'')+(nores?' <span class="muted">(לא הגיש)</span>':'')+'</td><td class="'+tc+'" title="טווח: '+(e.min||'0')+'-'+(e.max||'')+'">'+s.total+'</td><td>'+s.weekend+'</td>'+(hasPrev?'<td class="muted">'+prevWk(e.name)+'</td>':'')+'<td title="בכמה משמרות שובץ/ה בימים שסימן/ה רוצה">'+(function(){var asked=ds.filter(function(d){return val(e.name,d)==='W'}).length;return asked?s.wants:'-'})()+'</td><td>'+(s.canDays||0)+'</td><td class="'+(s.consecutive?'warn-t':'')+'"'+(s.consecWanted?' title="'+s.consecWanted+' רצופים בימי רוצה, מותר לפי ההגדרה של העובד/ת"':'')+'>'+s.consecutive+(s.consecWanted?' <span class="muted">+'+s.consecWanted+' ברוצה</span>':'')+'</td><td class="'+(s.emptyWeeks?'warn-t':'')+'">'+s.emptyWeeks+'</td></tr>';
   });
   $('stats').innerHTML=h;renderExpo();renderEmpSum(an);renderHol();
   var notes=emps.filter(function(e){return D.responses[e.name]&&D.responses[e.name].note});
@@ -1030,7 +1142,7 @@ function auto(fromScratch){
   ds.forEach(function(d){var n=Scheduler.slotsFor(d,hol());fixed[d]=fromScratch?[]:(A[d]||[]).slice(0,n);if(fromScratch)O[d]=[]});
   var emps=activeEmps().map(function(e){return{name:e.name,min:e.min,max:e.max,isNew:e.isNew,start:e.start,consec:e.consec}});
   var newNames=activeEmps().filter(function(e){return e.isNew}).map(function(e){return e.name});
-  var missing=activeEmps().filter(function(e){return !D.responses[e.name]}).length;
+  var missing=activeEmps().filter(function(e){return !(D.responses[e.name]&&D.responses[e.name].submitted!==false)}).length;
   if(!$('inclMissing').checked&&missing===activeEmps().length){toast('אף עובד לא הגיש אילוצים עדיין',true);return}
   toast('מחשב שיבוץ...');
   setTimeout(function(){
@@ -1094,7 +1206,7 @@ $('verModal').onclick=function(e){if(e.target===$('verModal'))$('verModal').clas
 /* ---------- responses matrix ---------- */
 function renderResp(){
   var ds=days(),emps=activeEmps(),mx=parseInt(D.settings.maxBlocks,10);
-  var sub=emps.filter(function(e){return D.responses[e.name]}).length;
+  var sub=emps.filter(function(e){return D.responses[e.name]&&D.responses[e.name].submitted!==false}).length;
   $('respSum').textContent=sub+' מתוך '+emps.length+' הגישו';
   var cur=D.view.current;
   var h='<thead><tr><th class="nm">שם</th><th>חסימות</th><th>עודכן</th><th>הערה</th>'+(cur?'<th title="פתיחת הגשה לעובד ספציפי גם אחרי הסגירה">הגשה פתוחה לו עד</th>':'');
@@ -1103,8 +1215,11 @@ function renderResp(){
   emps.forEach(function(e){
     var r=D.responses[e.name];var b=r?Object.keys(r.values).filter(function(k){return ds.indexOf(k)>=0&&r.values[k]==='B'}).length:0;
     var lim=e.maxBlocks!==''&&e.maxBlocks!=null?parseInt(e.maxBlocks,10):mx;
-    h+='<tr><td class="nm"><span class="dot" style="background:'+esc(e.color)+'"></span>'+esc(e.name)+(respDirty[e.name]?' <span class="dirty">*</span>':'')+'</td><td class="'+(b>lim?'bad-t':'')+'" title="מותר: '+lim+'">'+(r?b+'/'+lim:'-')+'</td><td class="muted" style="white-space:nowrap">'+(r?esc(r.updated):'לא הגיש')+'</td><td title="'+esc(r&&r.note||'')+'" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-size:12px">'+esc(r&&r.note||'')+'</td>'+(cur?'<td><input type="date" class="ext" data-n="'+esc(e.name)+'" value="'+esc(e.ext||'')+'" style="padding:2px 4px;font-size:12px'+(e.ext&&e.ext>=D.settings.today?';border-color:#2e8b57;background:#dff3e7':'')+'"></td>':'');
-    ds.forEach(function(d){var v=val(e.name,d);h+='<td class="v '+v+'" data-n="'+esc(e.name)+'" data-d="'+d+'">'+(v==='W'?'ר':v==='B'?'ח':v==='V'?'חופ':v==='N'?'':'·')+'</td>'});
+    var nAdm=r&&r.adm?Object.keys(r.adm).filter(function(k){return ds.indexOf(k)>=0}).length:0;
+    h+='<tr><td class="nm"><span class="dot" style="background:'+esc(e.color)+'"></span>'+esc(e.name)+(respDirty[e.name]?' <span class="dirty">*</span>':'')+
+      (nAdm&&!respDirty[e.name]?' <button class="btn3 shAdm" data-n="'+esc(e.name)+'" style="padding:1px 6px;font-size:11px" title="השינויים שלך יופיעו לעובד/ת כחלק מהאילוצים שלו/ה">להציג לעובד/ת ('+nAdm+')</button>':'')+'</td><td class="'+(b>lim?'bad-t':'')+'" title="מותר: '+lim+'">'+(r?b+'/'+lim:'-')+'</td><td class="muted" style="white-space:nowrap">'+(r&&r.updated?esc(r.updated):'לא הגיש')+'</td><td title="'+esc(r&&r.note||'')+'" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-size:12px">'+esc(r&&r.note||'')+'</td>'+(cur?'<td><input type="date" class="ext" data-n="'+esc(e.name)+'" value="'+esc(e.ext||'')+'" style="padding:2px 4px;font-size:12px'+(e.ext&&e.ext>=D.settings.today?';border-color:#2e8b57;background:#dff3e7':'')+'"></td>':'');
+    ds.forEach(function(d){var v=val(e.name,d),ad=r&&r.adm&&(d in r.adm)&&v!=='V',ow=r&&r.own?(r.own[d]||(r.submitted?'C':'')):'';
+      h+='<td class="v '+v+(ad?' adm':'')+'" data-n="'+esc(e.name)+'" data-d="'+d+'"'+(ad?' title="שונה על ידך (העובד/ת לא רואה). העובד/ת סימן/ה: '+(ow==='W'?'רוצה':ow==='B'?'חוסם':ow==='C'?'יכול':'לא הגיש/ה')+'"':'')+'>'+(v==='W'?'ר':v==='B'?'ח':v==='V'?'חופ':v==='N'?'':'·')+'</td>'});
     h+='</tr>';
   });
   h+='<tr><td class="nm"><b>זמינים</b></td><td></td><td></td><td></td>'+(cur?'<td></td>':'');
@@ -1114,10 +1229,13 @@ function renderResp(){
   [].forEach.call($('mx').querySelectorAll('input.ext'),function(inp){inp.onchange=function(){
     run('adminSetExtension',PW,inp.dataset.n,inp.value).then(function(list){D.employees=list;empDraft=null;renderEmps();renderResp();
       toast(inp.value?'ההגשה פתוחה ל'+inp.dataset.n+' עד '+fmt(inp.value):'ההארכה בוטלה')}).catch(fail)}});
+  [].forEach.call($('mx').querySelectorAll('button.shAdm'),function(b){b.onclick=function(ev){ev.stopPropagation();var n=b.dataset.n;
+    if(!confirm('להציג ל'+n+' את השינויים שלך? הם יופיעו אצלו/ה כאילו סימן/ה אותם, והמסגרת המקווקוות תיעלם.'))return;
+    b.disabled=true;run('adminShowOverrides',PW,D.view.periodId,n).then(function(r){D.responses=r;renderResp();renderSched();toast('השינויים מוצגים עכשיו ל'+n)}).catch(fail)}});
   [].forEach.call($('mx').querySelectorAll('td.v'),function(td){td.onclick=function(){
     var n=td.dataset.n,d=td.dataset.d;
     if(td.classList.contains('V')){toast('חופשה מאושרת או לפני תאריך ההתחלה');return}
-    if(!D.responses[n]){D.responses[n]={values:{},updated:'נערך ידנית',blocks:0};days().forEach(function(x){D.responses[n].values[x]='C'})}
+    if(!D.responses[n]){D.responses[n]={values:{},own:{},adm:{},updated:'',submitted:false,blocks:0};days().forEach(function(x){D.responses[n].values[x]='C'})}
     var cur=D.responses[n].values[d]||'C';D.responses[n].values[d]=cur==='C'?'W':cur==='W'?'B':'C';
     respDirty[n]=1;$('saveResp').disabled=false;renderResp();renderSched();
   }});
@@ -1129,11 +1247,53 @@ $('saveResp').onclick=function(){
   p.then(function(){toast('האילוצים נשמרו');renderResp();renderSched()}).catch(function(e){fail(e);$('saveResp').disabled=false});
 };
 
+/* ---------- התראה על אילוצים שעובדים שינו בזמן העבודה ---------- */
+var chgPending=null,chgSeen={};
+var VL={W:'רוצה',C:'יכול',B:'חוסם'};
+function checkResp(){
+  if(!PW||!D||!D.view||document.visibilityState==='hidden'||!$('chgModal').classList.contains('hide'))return;
+  var pid=D.view.periodId;
+  run('adminCheckResponses',PW,pid).then(function(R){
+    if(!D||D.view.periodId!==pid)return;
+    var ds=days(),items=[];
+    Object.keys(R).forEach(function(n){
+      var nw=R[n],old=D.responses[n];
+      var sig=JSON.stringify(nw.own)+'|'+(nw.note||''),osig=old?JSON.stringify(old.own||{})+'|'+(old.note||''):'';
+      if(!nw.submitted||(old&&old.submitted&&osig===sig)||chgSeen[n]===sig)return;
+      var ch=[];ds.forEach(function(d){var a=old&&old.own?(old.own[d]||(old.submitted?'C':'')):'',b=nw.own[d]||'C';if(a!==b)ch.push({d:d,a:a,b:b})});
+      var noteCh=(old&&old.note||'')!==(nw.note||'');
+      items.push({n:n,first:!(old&&old.submitted),ch:ch,note:noteCh?nw.note:null});
+    });
+    if(!items.length)return;
+    chgPending=R;
+    $('chgList').innerHTML=items.map(function(it){
+      var bad=it.ch.filter(function(c){return c.b==='B'&&(A[c.d]||[]).indexOf(it.n)>=0});
+      return '<div class="rq"><div class="t"><b>'+esc(it.n)+'</b> '+(it.first?'הגיש/ה אילוצים.':'שינה/תה '+it.ch.length+' ימים:')+
+        (!it.first&&it.ch.length?'<br>'+it.ch.map(function(c){return dl(c.d)+': '+(VL[c.a]||'-')+' &larr; '+VL[c.b]}).join('<br>'):'')+
+        (it.note!==null?'<br>הערה חדשה: '+esc(it.note||'(נמחקה)'):'')+
+        (bad.length?'<br><span class="bad-t">משובץ/ת בימים שחסם/ה עכשיו: '+bad.map(function(c){return dl(c.d)}).join(', ')+'</span>':'')+'</div></div>'}).join('');
+    $('chgModal').classList.remove('hide');
+  }).catch(function(){});
+}
+function dl(d){return HEB[Scheduler.dow(d)]+' '+fmt(d)}
+function markSeen(){if(chgPending)Object.keys(chgPending).forEach(function(n){var r=chgPending[n];chgSeen[n]=JSON.stringify(r.own)+'|'+(r.note||'')})}
+$('chgClose').onclick=function(){$('chgModal').classList.add('hide');markSeen();chgPending=null};
+$('chgApply').onclick=function(){markSeen();if(chgPending){Object.keys(chgPending).forEach(function(n){if(!respDirty[n])D.responses[n]=chgPending[n]});chgPending=null}
+  $('chgModal').classList.add('hide');renderResp();renderSched();toast('האילוצים עודכנו במסך. הסידור עצמו לא השתנה.')};
+setInterval(checkResp,120000);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkResp()});
+/* ---------- חופשה ידנית ---------- */
+function fillMv(){var sel=$('mvName'),cur=sel.value;sel.innerHTML='<option value="">בחירת עובד/ת</option>'+activeEmps().map(function(e){return '<option'+(e.name===cur?' selected':'')+'>'+esc(e.name)+'</option>'}).join('')}
+$('mvAdd').onclick=function(){var n=$('mvName').value,a=$('mvFrom').value,b=$('mvTo').value||a;
+  if(!n||!a){toast('צריך לבחור עובד/ת ותאריך התחלה',true);return}if(b<a){toast('תאריך הסיום לפני ההתחלה',true);return}
+  var btn=this;btn.disabled=true;
+  run('adminAddVacation',PW,n,a,b,$('mvNote').value).then(function(r){D.requests=r;buildVac();renderReqs();renderResp();renderSched();
+    $('mvFrom').value='';$('mvTo').value='';$('mvNote').value='';toast('החופשה נוספה ל'+n)}).catch(fail).then(function(){btn.disabled=false})};
 /* ---------- requests ---------- */
 var STL={admin:'ממתין לאישורך',pending:'ממתין',approved:'אושר',declined:'נדחה',rejected:'לא אושר',failed:'לא בוצע',cancelled:'בוטל'};
 function dnm(iso){return 'יום '+HEB[Scheduler.dow(iso)]+' '+fmt(iso)}
 function vrange(q){return fmt(q.details.start)+(q.details.end!==q.details.start?' עד '+fmt(q.details.end):'')}
-function renderReqs(){
+function renderReqs(){fillMv();
   var R=(D.requests||[]).slice().reverse();
   var vp=R.filter(function(q){return q.type==='vacation'&&q.status==='pending'});
   var sp=R.filter(function(q){return (q.type==='swap'||q.type==='give')&&(q.status==='pending'||q.status==='admin')});
