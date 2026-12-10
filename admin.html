@@ -66,7 +66,8 @@
   .mobonly{display:none}
   .cell.dim{opacity:.35}
   .cell.hl{box-shadow:0 0 0 3px var(--pri) inset}
-  td.v.adm{outline:2px dashed #7b4bb7;outline-offset:-3px}
+  td.v.adm{outline:2px solid #7b4bb7;outline-offset:-3px;position:relative}
+  td.v.adm::after{content:'';position:absolute;top:2px;left:2px;border-top:7px solid #7b4bb7;border-right:7px solid transparent}
   .ftag{font-size:12px;border-radius:6px;padding:1px 6px;display:inline-block;margin-top:3px}
   .ftag.W{background:#d7f0dc;color:#1d6b33}.ftag.C{background:#eef2f7;color:#445}.ftag.B{background:#fbdcdc;color:#a12}.ftag.N,.ftag.V{background:#f1f1f1;color:#777}
   #empSum{border:2px solid var(--pri);border-radius:10px;padding:10px;margin-bottom:10px}
@@ -269,7 +270,7 @@
       <select id="perSel2" title="תקופה"></select>
       <span class="muted" id="respSum"></span>
       <span class="sp"></span>
-      <span class="muted">לחיצה על משבצת משנה אותה (יכול > רוצה > חוסם). שינוי שלך מסומן במסגרת מקווקוות, והעובד/ת לא רואה אותו. כדי שיראה, לוחצים "להציג לעובד/ת" ליד השם. מישהו פספס את ההגשה? בחרי לו תאריך בעמודה "הגשה פתוחה לו עד".</span>
+      <span class="muted">לחיצה על משבצת משנה אותה (יכול > רוצה > חוסם). שינוי שלך מסומן במסגרת סגולה (מיד, עוד לפני השמירה), והעובד/ת לא רואה אותו. מעבר עם העכבר מראה מה העובד/ת סימן/ה במקור. כדי שיראה, לוחצים "להציג לעובד/ת" ליד השם. מישהו פספס את ההגשה? בחרי לו תאריך בעמודה "הגשה פתוחה לו עד".</span>
       <button class="btn" id="saveResp" disabled>שמירת שינויים</button>
     </div>
   </div>
@@ -364,7 +365,7 @@
     <div class="row"><input id="newPw" type="password" placeholder="סיסמה חדשה"><button class="btn2" id="chPw">עדכון</button></div>
   </div>
 </section>
-<div style="text-align:center;color:#b0b8b6;font-size:11px;margin:18px 0 0">גרסה 8.31 (10/12)</div>
+<div style="text-align:center;color:#b0b8b6;font-size:11px;margin:18px 0 0">גרסה 8.34 (10/12)</div>
 </main>
 </div>
 
@@ -400,7 +401,7 @@ var Scheduler = (function () {
   /* weights */
   var W = {
     // ניקוד קנסות (גבוה = חמור). מסודר לפי סדר העדיפויות שנקבע עם האחראית
-    unfilled: 1000, // משבצת ריקה
+    unfilled: 2000, // משבצת ריקה (גבוה מסכום כל הקנסות שיכולים ליפול על שיבוץ אחד, כדי שלעולם לא יעדיף להשאיר ריק)
     holRepeat: 300, // עבד/ה בחג הקודם ומשובץ/ת שוב בחג בלי שסימן/ה רוצה
     holWkSameWeek: 200, // חג באמצע השבוע וגם סופ"ש/חג נוסף באותו שבוע (גם אם סימן/ה רוצה)
     newPair: 150, // שני חדשים יחד
@@ -415,7 +416,7 @@ var Scheduler = (function () {
     backToBack: 20, // סופ"שים בשבועות צמודים, כולל הסופ"ש האחרון של התקופה הקודמת
     midWeekend: 15, // משמרת אמצע שבוע וגם סופ"ש באותו שבוע (עדיף על שבוע ריק)
     weekendDev: 10, // איזון סופ"שים, בריבוע הסטייה
-    totalDev: 8, // סטייה ממספר המשמרות היעד, בריבוע הסטייה
+    totalDev: 20, // סטייה ממספר המשמרות היעד, בריבוע הסטייה (1 = 20, 2 = 80)
     want: -5 // בונוס על יום "רוצה"
   };
 
@@ -1284,7 +1285,8 @@ function renderResp(){
     var nAdm=r&&r.adm?Object.keys(r.adm).filter(function(k){return ds.indexOf(k)>=0}).length:0;
     h+='<tr><td class="nm"><span class="dot" style="background:'+esc(e.color)+'"></span>'+esc(e.name)+(respDirty[e.name]?' <span class="dirty">*</span>':'')+
       (nAdm&&!respDirty[e.name]?' <button class="btn3 shAdm" data-n="'+esc(e.name)+'" style="padding:1px 6px;font-size:11px" title="השינויים שלך יופיעו לעובד/ת כחלק מהאילוצים שלו/ה">להציג לעובד/ת ('+nAdm+')</button>':'')+'</td><td class="'+(b>lim?'bad-t':'')+'" title="מותר: '+lim+'">'+(r?b+'/'+lim:'-')+'</td><td class="muted" style="white-space:nowrap">'+(r&&r.updated?esc(r.updated):'לא הגיש')+'</td><td title="'+esc(r&&r.note||'')+'" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-size:12px">'+esc(r&&r.note||'')+'</td>'+(cur?'<td><input type="date" class="ext" data-n="'+esc(e.name)+'" value="'+esc(e.ext||'')+'" style="padding:2px 4px;font-size:12px'+(e.ext&&e.ext>=D.settings.today?';border-color:#2e8b57;background:#dff3e7':'')+'"></td>':'');
-    ds.forEach(function(d){var v=val(e.name,d),ad=r&&r.adm&&(d in r.adm)&&v!=='V',ow=r&&r.own?(r.own[d]||(r.submitted?'C':'')):'';
+    ds.forEach(function(d){var v=val(e.name,d),ow=r&&r.own?(r.own[d]||(r.submitted?'C':'')):'',
+      ad=v!=='V'&&r&&((r.adm&&(d in r.adm))||(r.own&&(r.values[d]||'C')!==(ow||'C')));
       h+='<td class="v '+v+(ad?' adm':'')+'" data-n="'+esc(e.name)+'" data-d="'+d+'"'+(ad?' title="שונה על ידך (העובד/ת לא רואה). העובד/ת סימן/ה: '+(ow==='W'?'רוצה':ow==='B'?'חוסם':ow==='C'?'יכול':'לא הגיש/ה')+'"':'')+'>'+(v==='W'?'ר':v==='B'?'ח':v==='V'?'חופ':v==='N'?'':'·')+'</td>'});
     h+='</tr>';
   });
@@ -1296,7 +1298,7 @@ function renderResp(){
     run('adminSetExtension',PW,inp.dataset.n,inp.value).then(function(list){D.employees=list;empDraft=null;renderEmps();renderResp();
       toast(inp.value?'ההגשה פתוחה ל'+inp.dataset.n+' עד '+fmt(inp.value):'ההארכה בוטלה')}).catch(fail)}});
   [].forEach.call($('mx').querySelectorAll('button.shAdm'),function(b){b.onclick=function(ev){ev.stopPropagation();var n=b.dataset.n;
-    if(!confirm('להציג ל'+n+' את השינויים שלך? הם יופיעו אצלו/ה כאילו סימן/ה אותם, והמסגרת המקווקוות תיעלם.'))return;
+    if(!confirm('להציג ל'+n+' את השינויים שלך? הם יופיעו אצלו/ה כאילו סימן/ה אותם, והמסגרת הסגולה תיעלם.'))return;
     b.disabled=true;run('adminShowOverrides',PW,D.view.periodId,n).then(function(r){D.responses=r;renderResp();renderSched();toast('השינויים מוצגים עכשיו ל'+n)}).catch(fail)}});
   [].forEach.call($('mx').querySelectorAll('td.v'),function(td){td.onclick=function(){
     var n=td.dataset.n,d=td.dataset.d;
