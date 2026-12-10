@@ -294,7 +294,7 @@
   <div class="card">
     <div class="row"><h2 style="margin:0">עוזרי רופא</h2><span class="sp"></span>
       <button class="btn2" id="addEmp">הוספת עובד/ת</button><button class="btn" id="saveEmps">שמירה</button></div>
-    <p class="muted">ותק "חדש": השיבוץ האוטומטי ישתדל לא לשבץ שני חדשים באותו יום. מקסימום חסימות ריק = ברירת המחדל מההגדרות. לא לשבץ עם: שני העובדים לא ישובצו באותו יום. מקס' לפי יום: למשל "ה 1" = לא יותר מחמישי אחד בתקופה. תחילת עבודה: לפני התאריך הזה לא ישובץ, בחודש הראשון לא ישובץ בסופ"ש ובחגים, ובחודש הראשון מספר המשמרות היעד שלו יחסי. לעובד חדש עם תאריך תחילת עבודה, אחרי 4 חודשים תופיע שאלה אם להחשיב אותו כותיק, שוב אחרי 5 חודשים, ואחרי 6 חודשים הוא הופך לותיק אוטומטית. רצף ברוצה: השיבוץ האוטומטי רשאי לשבץ אותו בימים רצופים שסימן בהם רוצה (בעדיפות הכי נמוכה, ועדיין לפחות משמרת בשבוע).<br>כניסת עובדים: בכניסה הראשונה העובד מקבל קוד למייל ובוחר סיסמה. אם אין לו מייל כאן, הוא מזין מייל בעצמו, והמייל נשמר אחרי שאימת את הקוד. מי ששכח סיסמה יכול לאפס לבד דרך המייל, או שתאפסי לו כאן.</p>
+    <p class="muted">ותק "חדש": השיבוץ האוטומטי ישתדל לא לשבץ שני חדשים באותו יום. מקסימום חסימות ריק = ברירת המחדל מההגדרות. לא לשבץ עם: שני העובדים לא ישובצו באותו יום. מקס' לפי יום: למשל "ה 1" = לא יותר מחמישי אחד בתקופה. תחילת עבודה: לפני התאריך הזה לא ישובץ, בחודש הראשון לא ישובץ בסופ"ש ובחגים, ובחודש הראשון מספר המשמרות היעד שלו יחסי. לעובד חדש עם תאריך תחילת עבודה, אחרי 4 חודשים תופיע שאלה אם להחשיב אותו כותיק, שוב אחרי 5 חודשים, ואחרי 6 חודשים הוא הופך לותיק אוטומטית. מי שהחזרת ידנית מותיק לחדש נשאר חדש עד שתשני בעצמך. רצף ברוצה: השיבוץ האוטומטי רשאי לשבץ אותו בימים רצופים שסימן בהם רוצה (בעדיפות הכי נמוכה, ועדיין לפחות משמרת בשבוע).<br>כניסת עובדים: בכניסה הראשונה העובד מקבל קוד למייל ובוחר סיסמה. אם אין לו מייל כאן, הוא מזין מייל בעצמו, והמייל נשמר אחרי שאימת את הקוד. מי ששכח סיסמה יכול לאפס לבד דרך המייל, או שתאפסי לו כאן.</p>
     <div class="scrollx"><table class="et" id="et"></table></div>
   </div>
 </section>
@@ -364,7 +364,7 @@
     <div class="row"><input id="newPw" type="password" placeholder="סיסמה חדשה"><button class="btn2" id="chPw">עדכון</button></div>
   </div>
 </section>
-<div style="text-align:center;color:#b0b8b6;font-size:11px;margin:18px 0 0">גרסה 8.28 (10/12)</div>
+<div style="text-align:center;color:#b0b8b6;font-size:11px;margin:18px 0 0">גרסה 8.31 (10/12)</div>
 </main>
 </div>
 
@@ -399,22 +399,24 @@ var Scheduler = (function () {
 
   /* weights */
   var W = {
-    unfilled: 10000,
-    belowMin: 300,
-    totalDev: 25,
-    weekendDev: 40,
-    consecutive: 70,
-    emptyWeek: 90,
-    want: -15, // פחות מסטייה של משמרת מהיעד (25) ופחות מ-2 משמרות בשבוע (45)
-    wantFair: 140,
-    newPair: 600,
-    holRepeat: 2000, // עבד/ה בחג הקודם ומשובץ/ת שוב בחג בלי שסימן/ה רוצה
-    holWkSameWeek: 1000, // חג באמצע השבוע וגם סופ"ש/חג נוסף באותו שבוע (גם אם סימן/ה רוצה)
-    multiWeekend: 80, // יותר מסופ"ש/חג אחד בתקופה, על כל אחד נוסף (גם אם סימן/ה רוצה)
-    backToBack: 60, // סופ"שים בשבועות צמודים, כולל הסופ"ש האחרון של התקופה הקודמת (גם אם סימן/ה רוצה)
-    weekDouble: 45, // יותר ממשמרת אחת באותו שבוע, על כל משמרת נוספת
-    avoidPair: 500, // שני עובדים שהוגדרו "לא לשבץ עם" באותו יום
-    dayMax: 300 // מעבר למקסימום לפי יום בשבוע (למשל לא יותר מחמישי אחד), על כל אחד נוסף
+    // ניקוד קנסות (גבוה = חמור). מסודר לפי סדר העדיפויות שנקבע עם האחראית
+    unfilled: 1000, // משבצת ריקה
+    holRepeat: 300, // עבד/ה בחג הקודם ומשובץ/ת שוב בחג בלי שסימן/ה רוצה
+    holWkSameWeek: 200, // חג באמצע השבוע וגם סופ"ש/חג נוסף באותו שבוע (גם אם סימן/ה רוצה)
+    newPair: 150, // שני חדשים יחד
+    avoidPair: 150, // שני עובדים שהוגדרו "לא לשבץ עם" באותו יום
+    weekDouble: 120, // 2 משמרות אמצע שבוע באותו שבוע, על כל משמרת נוספת
+    belowMin: 100, // על כל משמרת מתחת למינימום
+    dayMax: 80, // מעבר למקסימום לפי יום בשבוע, על כל יום נוסף
+    wantFair: 50, // הוגנות ב"רוצה" (עד 50 למי שלא קיבל כלום ממה שביקש)
+    emptyWeek: 40, // שבוע בלי משמרת
+    multiWeekend: 30, // יותר מסופ"ש/חג אחד בתקופה, על כל אחד נוסף (גם אם סימן/ה רוצה)
+    consecutive: 25, // ימים רצופים
+    backToBack: 20, // סופ"שים בשבועות צמודים, כולל הסופ"ש האחרון של התקופה הקודמת
+    midWeekend: 15, // משמרת אמצע שבוע וגם סופ"ש באותו שבוע (עדיף על שבוע ריק)
+    weekendDev: 10, // איזון סופ"שים, בריבוע הסטייה
+    totalDev: 8, // סטייה ממספר המשמרות היעד, בריבוע הסטייה
+    want: -5 // בונוס על יום "רוצה"
   };
 
   /*
@@ -532,8 +534,8 @@ var Scheduler = (function () {
       var add = function (k, v) { if (v) { c += v; if (acc) acc[k] = (acc[k] || 0) + v; } };
       add('totalDev', W.totalDev * Math.pow(n - target[i], 2));
       if (n < minS[i]) add('belowMin', W.belowMin * (minS[i] - n));
-      var w = 0, cons = 0, wants = 0, weeks = [], wkW = [], wkMid = [];
-      for (var x = 0; x < nWeeks; x++) { weeks.push(0); wkW.push(0); wkMid.push(false); }
+      var w = 0, cons = 0, wants = 0, weeks = [], wkW = [], wkMid = [], wkD = [];
+      for (var x = 0; x < nWeeks; x++) { weeks.push(0); wkW.push(0); wkMid.push(false); wkD.push(0); }
       for (var j = 0; j < n; j++) {
         var di = onDays[j];
         if (weekendDay[di]) { w++; wkW[weekOf[di]]++; if (midHol[di]) wkMid[weekOf[di]] = true; }
@@ -542,6 +544,7 @@ var Scheduler = (function () {
         if (av[i][di] === 2) wants++;
         else if (holDay[di] && holAvoid[i]) add('holRepeat', W.holRepeat);
         weeks[weekOf[di]]++;
+        if (!weekendDay[di]) wkD[weekOf[di]]++;
       }
       add('weekendDev', W.weekendDev * Math.pow(w - tW[i], 2));
       if (w > 1) add('multiWeekend', W.multiWeekend * (w - 1));
@@ -555,7 +558,8 @@ var Scheduler = (function () {
       if (wantCap[i] > 0) add('wantFair', W.wantFair * Math.pow(1 - Math.min(1, wants / wantCap[i]), 2));
       for (x = 0; x < nWeeks; x++) {
         if (!weeks[x] && availWeek[i][x]) add('emptyWeek', W.emptyWeek);
-        if (weeks[x] > 1) add('weekDouble', W.weekDouble * (weeks[x] - 1));
+        if (wkD[x] > 1) add('weekDouble', W.weekDouble * (wkD[x] - 1));
+        if (wkD[x] >= 1 && wkW[x] >= 1) add('midWeekend', W.midWeekend);
       }
       var dm = dayMaxOf[i], dks = Object.keys(dm);
       if (dks.length) {
@@ -857,6 +861,9 @@ var Scheduler = (function () {
       }
       st.boundary = false;
       if (st.dates[0] === 0 && prevTail && days.length && (prevTail[addDays(days[0], -1)] || []).indexOf(k) >= 0) { st.consecutive++; st.boundary = true; }
+      var midW = {};
+      st.dates.forEach(function (di) { if (!isWeekend(days[di], holidays)) { var x = Math.floor(di / 7); (midW[x] = midW[x] || []).push(di); } });
+      Object.keys(midW).forEach(function (x) { if (midW[x].length > 1) warnings.push({ type: 'soft', date: days[midW[x][1]], text: k + ': 2 משמרות אמצע שבוע באותו שבוע' }); });
       if (dmOf[k]) Object.keys(dmOf[k]).forEach(function (wd) {
         var on = st.dates.filter(function (di) { return dow(days[di]) === +wd; });
         if (on.length > dmOf[k][wd]) warnings.push({ type: 'soft', date: days[on[dmOf[k][wd]]], text: k + ': ' + on.length + ' ימי ' + HEBD[wd] + ' (מוגדר מקסימום ' + dmOf[k][wd] + ')' });
@@ -1385,7 +1392,7 @@ function renderEmps(){
   if(!empDraft)empDraft=D.employees.map(function(e){return Object.assign({origName:e.name},e)});
   var h='<tr><th>צבע</th><th style="text-align:right">שם</th><th style="text-align:right">מייל</th><th>פעיל</th><th>ותק</th><th>מינ\' משמרות</th><th>מקס\' משמרות</th><th>מקס\' חסימות</th><th>תחילת עבודה</th><th title="מותר לשבץ ברצף ימים שסימן/ה בהם רוצה">רצף ברוצה</th><th>ת״ז</th><th title="שמות מופרדים בפסיק. השיבוץ האוטומטי ימנע לשבץ אותם באותו יום">לא לשבץ עם</th><th title="למשל: לא יותר מחמישי אחד בתקופה">מקס\' לפי יום</th><th>סיסמה</th><th></th></tr>';
   empDraft.forEach(function(e,i){
-    h+='<tr><td><input type="color" data-i="'+i+'" data-f="color" value="'+esc(e.color||'#cccccc')+'"></td><td><input type="text" data-i="'+i+'" data-f="name" value="'+esc(e.name)+'"></td><td><input type="email" dir="ltr" data-i="'+i+'" data-f="email" value="'+esc(e.email)+'"></td><td><input type="checkbox" data-i="'+i+'" data-f="active"'+(e.active?' checked':'')+'></td><td><select data-i="'+i+'" data-f="isNew"><option value="">ותיק</option><option value="1"'+(e.isNew?' selected':'')+'>חדש</option></select></td><td><input type="number" min="0" data-i="'+i+'" data-f="min" value="'+esc(e.min)+'"></td><td><input type="number" min="0" data-i="'+i+'" data-f="max" value="'+esc(e.max)+'"></td><td><input type="number" min="0" placeholder="'+esc(D.settings.maxBlocks)+'" data-i="'+i+'" data-f="maxBlocks" value="'+esc(e.maxBlocks)+'"></td><td style="white-space:nowrap"><input type="date" data-i="'+i+'" data-f="start" value="'+esc(e.start)+'">'+(tenure(e)?' <span class="muted">'+tenure(e)+'</span>':'')+'</td><td><input type="checkbox" data-i="'+i+'" data-f="consec"'+(e.consec?' checked':'')+'></td><td><input type="text" inputmode="numeric" dir="ltr" maxlength="9" style="width:110px" data-i="'+i+'" data-f="tz" value="'+esc(e.tz||'')+'"></td>'+
+    h+='<tr><td><input type="color" data-i="'+i+'" data-f="color" value="'+esc(e.color||'#cccccc')+'"></td><td><input type="text" data-i="'+i+'" data-f="name" value="'+esc(e.name)+'"></td><td><input type="email" dir="ltr" data-i="'+i+'" data-f="email" value="'+esc(e.email)+'"></td><td><input type="checkbox" data-i="'+i+'" data-f="active"'+(e.active?' checked':'')+'></td><td><select data-i="'+i+'" data-f="isNew"><option value="">ותיק</option><option value="1"'+(e.isNew?' selected':'')+'>חדש</option></select></td><td><input type="number" min="0" data-i="'+i+'" data-f="min" value="'+esc(e.min)+'"></td><td><input type="number" min="0" data-i="'+i+'" data-f="max" value="'+esc(e.max)+'"></td><td><input type="number" min="0" placeholder="'+esc(D.settings.maxBlocks)+'" data-i="'+i+'" data-f="maxBlocks" value="'+esc(e.maxBlocks)+'"></td><td style="white-space:nowrap"><input type="date" data-i="'+i+'" data-f="start" value="'+esc(e.start)+'">'+(tenure(e)?' <span class="muted">'+tenure(e)+'</span>':'')+(e.senManual&&e.isNew?' <span class="muted" title="סומן/ה ידנית כחדש/ה: לא יעבור/תעבור לותיק אוטומטית">(חדש ידנית)</span>':'')+'</td><td><input type="checkbox" data-i="'+i+'" data-f="consec"'+(e.consec?' checked':'')+'></td><td><input type="text" inputmode="numeric" dir="ltr" maxlength="9" style="width:110px" data-i="'+i+'" data-f="tz" value="'+esc(e.tz||'')+'"></td>'+
       (function(){var av=e.avoidTxt!==undefined?e.avoidTxt:(e.avoidWith||[]).join(', '),dd=e.dmDay!==undefined?e.dmDay:(Object.keys(e.dayMax||{})[0]||''),dm=e.dmMax!==undefined?e.dmMax:(dd!==''&&e.dayMax?e.dayMax[dd]:'');
         return '<td><input type="text" style="width:140px" placeholder="שמות, מופרדים בפסיק" data-i="'+i+'" data-f="avoidTxt" value="'+esc(av)+'"></td>'+
           '<td style="white-space:nowrap"><select data-i="'+i+'" data-f="dmDay"><option value="">-</option>'+HEB.map(function(h,k){return '<option value="'+k+'"'+(String(dd)===String(k)?' selected':'')+'>'+h+'</option>'}).join('')+'</select> <input type="number" min="0" style="width:50px" placeholder="מקס\'" data-i="'+i+'" data-f="dmMax" value="'+esc(dm)+'"></td>'})()+'<td style="white-space:nowrap">'+(e.hasPw?'<span class="muted">מוגדרת</span> <button class="btn3" data-rpw="'+esc(e.origName||e.name)+'" style="padding:4px 8px;font-size:12px">איפוס</button>':'<span class="muted">עוד לא</span>')+'</td><td><button class="danger" data-del="'+i+'">מחיקה</button></td></tr>';
