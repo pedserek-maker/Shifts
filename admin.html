@@ -294,7 +294,7 @@
   <div class="card">
     <div class="row"><h2 style="margin:0">עוזרי רופא</h2><span class="sp"></span>
       <button class="btn2" id="addEmp">הוספת עובד/ת</button><button class="btn" id="saveEmps">שמירה</button></div>
-    <p class="muted">ותק "חדש": השיבוץ האוטומטי ישתדל לא לשבץ שני חדשים באותו יום. מקסימום חסימות ריק = ברירת המחדל מההגדרות. תחילת עבודה: לפני התאריך הזה לא ישובץ, בחודש הראשון לא ישובץ בסופ"ש ובחגים, ובחודש הראשון מספר המשמרות היעד שלו יחסי. לעובד חדש עם תאריך תחילת עבודה, אחרי 4 חודשים תופיע שאלה אם להחשיב אותו כותיק, שוב אחרי 5 חודשים, ואחרי 6 חודשים הוא הופך לותיק אוטומטית. רצף ברוצה: השיבוץ האוטומטי רשאי לשבץ אותו בימים רצופים שסימן בהם רוצה (בעדיפות הכי נמוכה, ועדיין לפחות משמרת בשבוע).<br>כניסת עובדים: בכניסה הראשונה העובד מקבל קוד למייל ובוחר סיסמה. אם אין לו מייל כאן, הוא מזין מייל בעצמו, והמייל נשמר אחרי שאימת את הקוד. מי ששכח סיסמה יכול לאפס לבד דרך המייל, או שתאפסי לו כאן.</p>
+    <p class="muted">ותק "חדש": השיבוץ האוטומטי ישתדל לא לשבץ שני חדשים באותו יום. מקסימום חסימות ריק = ברירת המחדל מההגדרות. לא לשבץ עם: שני העובדים לא ישובצו באותו יום. מקס' לפי יום: למשל "ה 1" = לא יותר מחמישי אחד בתקופה. תחילת עבודה: לפני התאריך הזה לא ישובץ, בחודש הראשון לא ישובץ בסופ"ש ובחגים, ובחודש הראשון מספר המשמרות היעד שלו יחסי. לעובד חדש עם תאריך תחילת עבודה, אחרי 4 חודשים תופיע שאלה אם להחשיב אותו כותיק, שוב אחרי 5 חודשים, ואחרי 6 חודשים הוא הופך לותיק אוטומטית. רצף ברוצה: השיבוץ האוטומטי רשאי לשבץ אותו בימים רצופים שסימן בהם רוצה (בעדיפות הכי נמוכה, ועדיין לפחות משמרת בשבוע).<br>כניסת עובדים: בכניסה הראשונה העובד מקבל קוד למייל ובוחר סיסמה. אם אין לו מייל כאן, הוא מזין מייל בעצמו, והמייל נשמר אחרי שאימת את הקוד. מי ששכח סיסמה יכול לאפס לבד דרך המייל, או שתאפסי לו כאן.</p>
     <div class="scrollx"><table class="et" id="et"></table></div>
   </div>
 </section>
@@ -364,7 +364,7 @@
     <div class="row"><input id="newPw" type="password" placeholder="סיסמה חדשה"><button class="btn2" id="chPw">עדכון</button></div>
   </div>
 </section>
-<div style="text-align:center;color:#b0b8b6;font-size:11px;margin:18px 0 0">גרסה 8.26 (10/12)</div>
+<div style="text-align:center;color:#b0b8b6;font-size:11px;margin:18px 0 0">גרסה 8.28 (10/12)</div>
 </main>
 </div>
 
@@ -405,13 +405,16 @@ var Scheduler = (function () {
     weekendDev: 40,
     consecutive: 70,
     emptyWeek: 90,
-    want: -6,
+    want: -15, // פחות מסטייה של משמרת מהיעד (25) ופחות מ-2 משמרות בשבוע (45)
     wantFair: 140,
     newPair: 600,
     holRepeat: 2000, // עבד/ה בחג הקודם ומשובץ/ת שוב בחג בלי שסימן/ה רוצה
     holWkSameWeek: 1000, // חג באמצע השבוע וגם סופ"ש/חג נוסף באותו שבוע (גם אם סימן/ה רוצה)
     multiWeekend: 80, // יותר מסופ"ש/חג אחד בתקופה, על כל אחד נוסף (גם אם סימן/ה רוצה)
-    backToBack: 60 // סופ"שים בשבועות צמודים, כולל הסופ"ש האחרון של התקופה הקודמת (גם אם סימן/ה רוצה)
+    backToBack: 60, // סופ"שים בשבועות צמודים, כולל הסופ"ש האחרון של התקופה הקודמת (גם אם סימן/ה רוצה)
+    weekDouble: 45, // יותר ממשמרת אחת באותו שבוע, על כל משמרת נוספת
+    avoidPair: 500, // שני עובדים שהוגדרו "לא לשבץ עם" באותו יום
+    dayMax: 300 // מעבר למקסימום לפי יום בשבוע (למשל לא יותר מחמישי אחד), על כל אחד נוסף
   };
 
   /*
@@ -458,13 +461,17 @@ var Scheduler = (function () {
       var a = input.avail[e.name] || {};
       var vac = (input.vacations && input.vacations[e.name]) || {};
       return days.map(function (d) {
-        if (vac[d] || (e.start && d < e.start)) return 0;
+        if (vac[d] || (e.start && d < e.start) || (e.end && d >= e.end)) return 0; // לפני תחילת עבודה / מתאריך שלא משבצים
         if (e.start && isWeekend(d, hol) && d < firstMonthEnd(e.start)) return 0; // חודש ראשון: בלי סופ"ש
         var v = a[d] || 'C';
         return v === 'B' || v === 'V' ? 0 : v === 'W' ? 2 : 1;
       });
     });
     var nameIdx = {}; emps.forEach(function (e, i) { nameIdx[e.name] = i; });
+    // "לא לשבץ עם": זוגות לפי שם (בשני הכיוונים)
+    var avoidSet = {};
+    input.employees.forEach(function (e) { (e.avoidWith || []).forEach(function (o) { avoidSet[e.name + '|' + o] = 1; avoidSet[o + '|' + e.name] = 1; }); });
+    var dayMaxOf = emps.map(function (e) { return e.dayMax || {}; }); // {יום בשבוע 0-6: מקסימום}
 
     // slots
     var slots = [], totalSlots = 0, weekendSlots = 0;
@@ -481,12 +488,12 @@ var Scheduler = (function () {
 
     // עובד שמתחיל באמצע התקופה מקבל יעד יחסי
     var frac = emps.map(function (e) {
-      if (!e.start) return 1;
-      var n = 0; days.forEach(function (d) { if (d >= e.start) n++; }); return n / days.length;
+      if (!e.start && !e.end) return 1;
+      var n = 0; days.forEach(function (d) { if ((!e.start || d >= e.start) && (!e.end || d < e.end)) n++; }); return n / days.length;
     });
     var fracW = emps.map(function (e) {
       var fm = e.start ? firstMonthEnd(e.start) : '';
-      var n = 0, t = 0; days.forEach(function (d, di) { if (weekendDay[di]) { t++; if (!e.start || d >= fm) n++; } }); return t ? n / t : 1;
+      var n = 0, t = 0; days.forEach(function (d, di) { if (weekendDay[di]) { t++; if ((!e.start || d >= fm) && (!e.end || d < e.end)) n++; } }); return t ? n / t : 1;
     });
     var sumF = frac.reduce(function (x, y) { return x + y; }, 0) || 1;
     var sumFW = fracW.reduce(function (x, y) { return x + y; }, 0) || 1;
@@ -510,6 +517,7 @@ var Scheduler = (function () {
       var n = 0; for (var di = 0; di < days.length; di++) if (av[i][di] === 2) n++;
       return Math.min(n, Math.max(1, Math.round(target[i])));
     });
+    var fixedName = slots.map(function (sl) { return sl.who === -2 ? input.fixed[days[sl.day]][sl.k] : ''; });
     var fixedNew = slots.map(function (sl) { return sl.who === -2 && input.newNames && input.newNames.indexOf(input.fixed[days[sl.day]][sl.k]) >= 0; });
     // weeks where person is available at least one day
     var availWeek = emps.map(function (e, i) {
@@ -545,7 +553,15 @@ var Scheduler = (function () {
       add('want', W.want * wants);
       // שוויון ב"רוצה": כל אחד מקבל חלק דומה ממה שביקש. החוסר נקנס בריבוע, כך שמי שקיבל הכי מעט מקבל עדיפות.
       if (wantCap[i] > 0) add('wantFair', W.wantFair * Math.pow(1 - Math.min(1, wants / wantCap[i]), 2));
-      for (x = 0; x < nWeeks; x++) if (!weeks[x] && availWeek[i][x]) add('emptyWeek', W.emptyWeek);
+      for (x = 0; x < nWeeks; x++) {
+        if (!weeks[x] && availWeek[i][x]) add('emptyWeek', W.emptyWeek);
+        if (weeks[x] > 1) add('weekDouble', W.weekDouble * (weeks[x] - 1));
+      }
+      var dm = dayMaxOf[i], dks = Object.keys(dm);
+      if (dks.length) {
+        var byDow = {}; for (j = 0; j < n; j++) { var wd = dow(days[onDays[j]]); byDow[wd] = (byDow[wd] || 0) + 1; }
+        dks.forEach(function (k) { if ((byDow[k] || 0) > dm[k]) add('dayMax', W.dayMax * (byDow[k] - dm[k])); });
+      }
       return c;
     }
 
@@ -564,6 +580,8 @@ var Scheduler = (function () {
         var n1 = state[s] >= 0 ? isNew[state[s]] : fixedNew[s];
         var n2 = state[s + 1] >= 0 ? isNew[state[s + 1]] : fixedNew[s + 1];
         if (n1 && n2) { c += W.newPair; if (acc) acc.newPair = (acc.newPair || 0) + W.newPair; }
+        var w1 = state[s] >= 0 ? emps[state[s]].name : fixedName[s], w2 = state[s + 1] >= 0 ? emps[state[s + 1]].name : fixedName[s + 1];
+        if (w1 && w2 && avoidSet[w1 + '|' + w2]) { c += W.avoidPair; if (acc) acc.avoidPair = (acc.avoidPair || 0) + W.avoidPair; }
       }
       return c;
     }
@@ -583,16 +601,17 @@ var Scheduler = (function () {
     }
 
     var best = null, bestCost = Infinity;
-    var restarts = input.iterations || 25;
+    var restarts = Math.min(input.iterations || 25, 8);
+    var t0 = Date.now(), budget = input.timeMs || 6000;
+    var free = [];
+    slots.forEach(function (sl, s) { if (!sl.fixed) free.push(s); });
+    free.forEach(function (s) { slots[s].scar = 0; for (var i = 0; i < E; i++) if (av[i][slots[s].day] > 0) slots[s].scar++; });
 
-    for (var r = 0; r < restarts; r++) {
+    function greedy() {
       var state = slots.map(function (sl) { return sl.who; });
-      // greedy: order free slots by scarcity
-      var free = [];
-      slots.forEach(function (sl, s) { if (!sl.fixed) { state[s] = -1; free.push(s); } });
-      free.forEach(function (s) { slots[s].scar = 0; for (var i = 0; i < E; i++) if (av[i][slots[s].day] > 0) slots[s].scar++; });
-      free.sort(function (a, b) { return (slots[a].scar - slots[b].scar) || (Math.random() - 0.5); });
-      free.forEach(function (s) {
+      free.forEach(function (s) { state[s] = -1; });
+      var order = free.slice().sort(function (a, b) { return (slots[a].scar - slots[b].scar) || (Math.random() - 0.5); });
+      order.forEach(function (s) {
         var bi = -1, bc = Infinity;
         for (var i = 0; i < E; i++) {
           if (!eligible(state, s, i)) continue;
@@ -602,8 +621,10 @@ var Scheduler = (function () {
         }
         state[s] = bi;
       });
-
-      // local search: single replacements and swaps
+      return state;
+    }
+    // חיפוש מקומי: החלפת עובד אחד, החלפה בין שניים, וסבב בין שלוש משמרות
+    function localSearch(state) {
       var cur = totalCost(state), improved = true, rounds = 0;
       while (improved && rounds < 30) {
         improved = false; rounds++;
@@ -622,19 +643,47 @@ var Scheduler = (function () {
           for (var b = a + 1; b < free.length; b++) {
             var x = free[a], y = free[b], px = state[x], py = state[y];
             if (px === py || px < 0 || py < 0) continue;
-            state[x] = -3; state[y] = -3;
-            var okx = eligible(state, x, py), oky = eligible(state, y, px);
-            state[x] = px; state[y] = py;
-            if (!okx || !oky) continue;
-            // check same-day clash after swap
+            if (av[py][slots[x].day] === 0 || av[px][slots[y].day] === 0) continue;
             state[x] = py; state[y] = px;
-            var c3 = totalCost(state);
-            if (c3 < cur - 1e-9 && validDay(state, x) && validDay(state, y)) { cur = c3; improved = true; }
-            else { state[x] = px; state[y] = py; }
+            if (validDay(state, x) && validDay(state, y)) {
+              var c3 = totalCost(state);
+              if (c3 < cur - 1e-9) { cur = c3; improved = true; continue; }
+            }
+            state[x] = px; state[y] = py;
           }
         }
+        // סבב של שלוש משמרות (מדגם אקראי): A עובר ל-B, B ל-C, C ל-A
+        for (var k = 0; k < 4000 && free.length > 2; k++) {
+          var p1 = free[Math.floor(Math.random() * free.length)], p2 = free[Math.floor(Math.random() * free.length)], p3 = free[Math.floor(Math.random() * free.length)];
+          var A1 = state[p1], A2 = state[p2], A3 = state[p3];
+          if (A1 < 0 || A2 < 0 || A3 < 0 || A1 === A2 || A2 === A3 || A1 === A3) continue;
+          if (av[A1][slots[p2].day] === 0 || av[A2][slots[p3].day] === 0 || av[A3][slots[p1].day] === 0) continue;
+          state[p2] = A1; state[p3] = A2; state[p1] = A3;
+          if (validDay(state, p1) && validDay(state, p2) && validDay(state, p3)) {
+            var c4 = totalCost(state);
+            if (c4 < cur - 1e-9) { cur = c4; improved = true; continue; }
+          }
+          state[p1] = A1; state[p2] = A2; state[p3] = A3;
+        }
       }
-      if (cur < bestCost) { bestCost = cur; best = state.slice(); }
+      return cur;
+    }
+    // שלב 1: כמה התחלות שונות
+    for (var r = 0; r < restarts; r++) {
+      var st0 = greedy(), c0 = localSearch(st0);
+      if (c0 < bestCost) { bestCost = c0; best = st0.slice(); }
+      if (r >= 2 && Date.now() - t0 > budget * 0.4) break;
+    }
+    // שלב 2: עד שנגמר הזמן, "מנערים" כמה משמרות בסידור הטוב ביותר ומשפרים שוב
+    while (best && Date.now() - t0 < budget && free.length) {
+      var st1 = best.slice(), kick = 3 + Math.floor(Math.random() * 6);
+      for (var q = 0; q < kick; q++) {
+        var sx = free[Math.floor(Math.random() * free.length)], opts = [];
+        for (var i3 = 0; i3 < E; i3++) if (i3 !== st1[sx] && eligible(st1, sx, i3)) opts.push(i3);
+        if (opts.length) st1[sx] = opts[Math.floor(Math.random() * opts.length)];
+      }
+      var c1 = localSearch(st1);
+      if (c1 < bestCost - 1e-9) { bestCost = c1; best = st1; }
     }
 
     function validDay(state, s) {
@@ -762,6 +811,10 @@ var Scheduler = (function () {
     var newSet = {}; employees.forEach(function (e) { if (e.isNew) newSet[e.name] = 1; });
     var startOf = {}; employees.forEach(function (e) { if (e.start) startOf[e.name] = e.start; });
     var consecSet = {}; employees.forEach(function (e) { if (e.consec) consecSet[e.name] = 1; });
+    var endOf = {}, avoidA = {}, dmOf = {};
+    employees.forEach(function (e) { if (e.end) endOf[e.name] = e.end; if (e.dayMax && Object.keys(e.dayMax).length) dmOf[e.name] = e.dayMax;
+      (e.avoidWith || []).forEach(function (o) { avoidA[e.name + '|' + o] = 1; avoidA[o + '|' + e.name] = 1; }); });
+    var HEBD = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
     var stats = {};
     employees.forEach(function (e) {
       stats[e.name] = { name: e.name, total: 0, weekend: 0, consecutive: 0, wants: 0, blocked: 0, emptyWeeks: 0, min: num(e.min, 0), max: num(e.max, 99), dates: [] };
@@ -789,8 +842,10 @@ var Scheduler = (function () {
         if (vacations && vacations[who] && vacations[who][d]) warnings.push({ type: 'blocked', date: d, text: who + ' בחופשה מאושרת' });
         if (startOf[who] && d < startOf[who]) warnings.push({ type: 'blocked', date: d, text: who + ' מתחיל/ה רק ב-' + startOf[who].split('-').reverse().slice(0, 2).join('/') });
         else if (startOf[who] && isWeekend(d, holidays) && d < firstMonthEnd(startOf[who])) warnings.push({ type: 'blocked', date: d, text: who + ' בחודש הראשון לעבודה, בלי סופ"ש' });
+        if (endOf[who] && d >= endOf[who]) warnings.push({ type: 'blocked', date: d, text: who + ' לא משובץ/ת מ-' + endOf[who].split('-').reverse().slice(0, 2).join('/') });
       }
       if (n === 2 && arr[0] && arr[1] && newSet[arr[0]] && newSet[arr[1]]) warnings.push({ type: 'newpair', date: d, text: 'שני חדשים ביחד: ' + arr[0] + ', ' + arr[1] });
+      if (n === 2 && arr[0] && arr[1] && avoidA[arr[0] + '|' + arr[1]]) warnings.push({ type: 'soft', date: d, text: arr[0] + ' ו' + arr[1] + ' יחד (מוגדר לא לשבץ יחד)' });
     });
     Object.keys(stats).forEach(function (k) {
       var st = stats[k];
@@ -802,6 +857,10 @@ var Scheduler = (function () {
       }
       st.boundary = false;
       if (st.dates[0] === 0 && prevTail && days.length && (prevTail[addDays(days[0], -1)] || []).indexOf(k) >= 0) { st.consecutive++; st.boundary = true; }
+      if (dmOf[k]) Object.keys(dmOf[k]).forEach(function (wd) {
+        var on = st.dates.filter(function (di) { return dow(days[di]) === +wd; });
+        if (on.length > dmOf[k][wd]) warnings.push({ type: 'soft', date: days[on[dmOf[k][wd]]], text: k + ': ' + on.length + ' ימי ' + HEBD[wd] + ' (מוגדר מקסימום ' + dmOf[k][wd] + ')' });
+      });
       st.canDays = 0;
       st.dates.forEach(function (di) { var v = avail[k] && avail[k][days[di]]; if (!v || v === 'C') st.canDays++; });
       var w = []; for (var x = 0; x < weeks; x++) w.push(0);
@@ -825,7 +884,7 @@ var Scheduler = (function () {
     return { stats: stats, warnings: warnings };
   }
 
-  return { solve: solve, analyze: analyze, listDays: listDays, firstMonthEnd: firstMonthEnd, addDays: addDays, dow: dow, isWeekend: isWeekend, slotsFor: slotsFor };
+  return { _W: W, solve: solve, analyze: analyze, listDays: listDays, firstMonthEnd: firstMonthEnd, addDays: addDays, dow: dow, isWeekend: isWeekend, slotsFor: slotsFor };
 })();
 if (typeof module !== 'undefined') module.exports = Scheduler;
 
@@ -856,7 +915,7 @@ function hol(){return D.view.holidays||[]}
 function activeEmps(){return D.employees.filter(function(e){return e.active})}
 function color(n){for(var i=0;i<D.employees.length;i++)if(D.employees[i].name===n)return D.employees[i].color;return '#ddd'}
 function avail(){var o={};Object.keys(D.responses).forEach(function(n){o[n]=D.responses[n].values});return o}
-function val(n,d){if(VAC[n]&&VAC[n][d])return 'V';var e=empOf(n);if(e&&e.start&&d<e.start)return 'V';var r=D.responses[n];return r?(r.values[d]||'C'):'N'}
+function val(n,d){if(VAC[n]&&VAC[n][d])return 'V';var e=empOf(n);if(e&&e.start&&d<e.start)return 'V';if(e&&e.end&&d>=e.end)return 'V';var r=D.responses[n];return r?(r.values[d]||'C'):'N'}
 function empOf(n){for(var i=0;i<D.employees.length;i++)if(D.employees[i].name===n)return D.employees[i];return null}
 function rangeDays(a,b){return Scheduler.listDays(a,b)}
 function buildVac(){VAC={};(D.requests||[]).forEach(function(q){if(q.type==='vacation'&&q.status==='approved'){VAC[q.from]=VAC[q.from]||{};rangeDays(q.details.start,q.details.end).forEach(function(d){VAC[q.from][d]=1})}})}
@@ -1140,13 +1199,13 @@ function renderSide(){
 function auto(fromScratch){
   var ds=days(),fixed={};
   ds.forEach(function(d){var n=Scheduler.slotsFor(d,hol());fixed[d]=fromScratch?[]:(A[d]||[]).slice(0,n);if(fromScratch)O[d]=[]});
-  var emps=activeEmps().map(function(e){return{name:e.name,min:e.min,max:e.max,isNew:e.isNew,start:e.start,consec:e.consec}});
+  var emps=activeEmps().map(function(e){return{name:e.name,min:e.min,max:e.max,isNew:e.isNew,start:e.start,consec:e.consec,avoidWith:e.avoidWith,dayMax:e.dayMax,end:e.end}});
   var newNames=activeEmps().filter(function(e){return e.isNew}).map(function(e){return e.name});
   var missing=activeEmps().filter(function(e){return !(D.responses[e.name]&&D.responses[e.name].submitted!==false)}).length;
   if(!$('inclMissing').checked&&missing===activeEmps().length){toast('אף עובד לא הגיש אילוצים עדיין',true);return}
-  toast('מחשב שיבוץ...');
+  toast('מחשב שיבוץ, כ-6 שניות...');
   setTimeout(function(){
-    var r=Scheduler.solve({days:ds,holidays:hol(),employees:emps,avail:avail(),fixed:fixed,includeMissing:$('inclMissing').checked,iterations:30,vacations:VAC,newNames:newNames,prevWeekend:D.prev?D.prev.weekend:null,prevTail:prevTail(),holAvoid:lastHolWorkers()});
+    var r=Scheduler.solve({days:ds,holidays:hol(),employees:emps,avail:avail(),fixed:fixed,includeMissing:$('inclMissing').checked,iterations:30,timeMs:6000,vacations:VAC,newNames:newNames,prevWeekend:D.prev?D.prev.weekend:null,prevTail:prevTail(),holAvoid:lastHolWorkers()});
     A=r.assignment;ds.forEach(orderDay);setDirty(true);renderSched();
     ds.forEach(function(d){if(!O[d])O[d]=[];for(var k=0;k<2;k++)if(O[d][k]&&A[d][k]!==fixed[d][k])O[d][k]=null});
     var empty=0;ds.forEach(function(d){for(var k=0;k<Scheduler.slotsFor(d,hol());k++)if(!A[d][k])empty++});
@@ -1324,9 +1383,12 @@ function renderReqs(){fillMv();
 /* ---------- employees ---------- */
 function renderEmps(){
   if(!empDraft)empDraft=D.employees.map(function(e){return Object.assign({origName:e.name},e)});
-  var h='<tr><th>צבע</th><th style="text-align:right">שם</th><th style="text-align:right">מייל</th><th>פעיל</th><th>ותק</th><th>מינ\' משמרות</th><th>מקס\' משמרות</th><th>מקס\' חסימות</th><th>תחילת עבודה</th><th title="מותר לשבץ ברצף ימים שסימן/ה בהם רוצה">רצף ברוצה</th><th>ת״ז</th><th>סיסמה</th><th></th></tr>';
+  var h='<tr><th>צבע</th><th style="text-align:right">שם</th><th style="text-align:right">מייל</th><th>פעיל</th><th>ותק</th><th>מינ\' משמרות</th><th>מקס\' משמרות</th><th>מקס\' חסימות</th><th>תחילת עבודה</th><th title="מותר לשבץ ברצף ימים שסימן/ה בהם רוצה">רצף ברוצה</th><th>ת״ז</th><th title="שמות מופרדים בפסיק. השיבוץ האוטומטי ימנע לשבץ אותם באותו יום">לא לשבץ עם</th><th title="למשל: לא יותר מחמישי אחד בתקופה">מקס\' לפי יום</th><th>סיסמה</th><th></th></tr>';
   empDraft.forEach(function(e,i){
-    h+='<tr><td><input type="color" data-i="'+i+'" data-f="color" value="'+esc(e.color||'#cccccc')+'"></td><td><input type="text" data-i="'+i+'" data-f="name" value="'+esc(e.name)+'"></td><td><input type="email" dir="ltr" data-i="'+i+'" data-f="email" value="'+esc(e.email)+'"></td><td><input type="checkbox" data-i="'+i+'" data-f="active"'+(e.active?' checked':'')+'></td><td><select data-i="'+i+'" data-f="isNew"><option value="">ותיק</option><option value="1"'+(e.isNew?' selected':'')+'>חדש</option></select></td><td><input type="number" min="0" data-i="'+i+'" data-f="min" value="'+esc(e.min)+'"></td><td><input type="number" min="0" data-i="'+i+'" data-f="max" value="'+esc(e.max)+'"></td><td><input type="number" min="0" placeholder="'+esc(D.settings.maxBlocks)+'" data-i="'+i+'" data-f="maxBlocks" value="'+esc(e.maxBlocks)+'"></td><td style="white-space:nowrap"><input type="date" data-i="'+i+'" data-f="start" value="'+esc(e.start)+'">'+(tenure(e)?' <span class="muted">'+tenure(e)+'</span>':'')+'</td><td><input type="checkbox" data-i="'+i+'" data-f="consec"'+(e.consec?' checked':'')+'></td><td><input type="text" inputmode="numeric" dir="ltr" maxlength="9" style="width:110px" data-i="'+i+'" data-f="tz" value="'+esc(e.tz||'')+'"></td><td style="white-space:nowrap">'+(e.hasPw?'<span class="muted">מוגדרת</span> <button class="btn3" data-rpw="'+esc(e.origName||e.name)+'" style="padding:4px 8px;font-size:12px">איפוס</button>':'<span class="muted">עוד לא</span>')+'</td><td><button class="danger" data-del="'+i+'">מחיקה</button></td></tr>';
+    h+='<tr><td><input type="color" data-i="'+i+'" data-f="color" value="'+esc(e.color||'#cccccc')+'"></td><td><input type="text" data-i="'+i+'" data-f="name" value="'+esc(e.name)+'"></td><td><input type="email" dir="ltr" data-i="'+i+'" data-f="email" value="'+esc(e.email)+'"></td><td><input type="checkbox" data-i="'+i+'" data-f="active"'+(e.active?' checked':'')+'></td><td><select data-i="'+i+'" data-f="isNew"><option value="">ותיק</option><option value="1"'+(e.isNew?' selected':'')+'>חדש</option></select></td><td><input type="number" min="0" data-i="'+i+'" data-f="min" value="'+esc(e.min)+'"></td><td><input type="number" min="0" data-i="'+i+'" data-f="max" value="'+esc(e.max)+'"></td><td><input type="number" min="0" placeholder="'+esc(D.settings.maxBlocks)+'" data-i="'+i+'" data-f="maxBlocks" value="'+esc(e.maxBlocks)+'"></td><td style="white-space:nowrap"><input type="date" data-i="'+i+'" data-f="start" value="'+esc(e.start)+'">'+(tenure(e)?' <span class="muted">'+tenure(e)+'</span>':'')+'</td><td><input type="checkbox" data-i="'+i+'" data-f="consec"'+(e.consec?' checked':'')+'></td><td><input type="text" inputmode="numeric" dir="ltr" maxlength="9" style="width:110px" data-i="'+i+'" data-f="tz" value="'+esc(e.tz||'')+'"></td>'+
+      (function(){var av=e.avoidTxt!==undefined?e.avoidTxt:(e.avoidWith||[]).join(', '),dd=e.dmDay!==undefined?e.dmDay:(Object.keys(e.dayMax||{})[0]||''),dm=e.dmMax!==undefined?e.dmMax:(dd!==''&&e.dayMax?e.dayMax[dd]:'');
+        return '<td><input type="text" style="width:140px" placeholder="שמות, מופרדים בפסיק" data-i="'+i+'" data-f="avoidTxt" value="'+esc(av)+'"></td>'+
+          '<td style="white-space:nowrap"><select data-i="'+i+'" data-f="dmDay"><option value="">-</option>'+HEB.map(function(h,k){return '<option value="'+k+'"'+(String(dd)===String(k)?' selected':'')+'>'+h+'</option>'}).join('')+'</select> <input type="number" min="0" style="width:50px" placeholder="מקס\'" data-i="'+i+'" data-f="dmMax" value="'+esc(dm)+'"></td>'})()+'<td style="white-space:nowrap">'+(e.hasPw?'<span class="muted">מוגדרת</span> <button class="btn3" data-rpw="'+esc(e.origName||e.name)+'" style="padding:4px 8px;font-size:12px">איפוס</button>':'<span class="muted">עוד לא</span>')+'</td><td><button class="danger" data-del="'+i+'">מחיקה</button></td></tr>';
   });
   $('et').innerHTML=h;
   [].forEach.call($('et').querySelectorAll('input,select'),function(inp){inp.oninput=inp.onchange=function(){var e=empDraft[+inp.dataset.i];e[inp.dataset.f]=inp.type==='checkbox'?inp.checked:inp.dataset.f==='isNew'?!!inp.value:inp.value}});
@@ -1335,7 +1397,11 @@ function renderEmps(){
   [].forEach.call($('et').querySelectorAll('[data-del]'),function(b){b.onclick=function(){var e=empDraft[+b.dataset.del];if(confirm('למחוק את '+(e.name||'השורה')+'? עדיף לסמן "לא פעיל" אם הוא/היא עוד יחזרו.')){empDraft.splice(+b.dataset.del,1);renderEmps()}}});
 }
 $('addEmp').onclick=function(){var pal=['#F4A340','#7FA7A8','#9DC3E6','#BF9000','#D9D2E9','#3D85C6','#A64D79','#F9CB9C','#E06666','#674EA7','#6AA84F','#FFD966'];empDraft.push({name:'',email:'',active:true,min:'3',max:'6',color:pal[empDraft.length%pal.length],isNew:true,maxBlocks:'',start:''});renderEmps()};
-$('saveEmps').onclick=function(){run('adminSaveEmployees',PW,empDraft).then(function(list){D.employees=list;empDraft=null;renderEmps();renderSched();renderResp();renderReqs();toast('רשימת העובדים נשמרה')}).catch(fail)};
+$('saveEmps').onclick=function(){
+  var names=empDraft.map(function(e){return e.name.trim()}),bad=[];
+  empDraft.forEach(function(e){if(e.avoidTxt!==undefined)String(e.avoidTxt).split(/[,،]/).map(function(x){return x.trim()}).filter(Boolean).forEach(function(x){if(names.indexOf(x)<0)bad.push(x)})});
+  if(bad.length){toast('שם לא מוכר ב"לא לשבץ עם": '+bad.join(', ')+'. צריך לכתוב בדיוק כמו ברשימה.',true);return}
+  run('adminSaveEmployees',PW,empDraft).then(function(list){D.employees=list;empDraft=null;renderEmps();renderSched();renderResp();renderReqs();toast('רשימת העובדים נשמרה')}).catch(fail)};
 
 /* ---------- settings ---------- */
 function renderSett(){

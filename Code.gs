@@ -16,7 +16,7 @@ var SH = {
   periods: 'תקופות',
   versions: 'גרסאות_סידור'
 };
-var EMP_HEADERS = ['שם', 'מייל', 'פעיל', 'מינימום משמרות', 'מקסימום משמרות', 'צבע', 'ותק', 'מקסימום חסימות', 'מתחיל מתאריך', 'הגשה פתוחה עד', 'סיסמה (מוצפנת)', 'בדיקת ותק', 'רצף ברוצה', 'ת"ז'];
+var EMP_HEADERS = ['שם', 'מייל', 'פעיל', 'מינימום משמרות', 'מקסימום משמרות', 'צבע', 'ותק', 'מקסימום חסימות', 'מתחיל מתאריך', 'הגשה פתוחה עד', 'סיסמה (מוצפנת)', 'בדיקת ותק', 'רצף ברוצה', 'ת"ז', 'לא לשבץ עם', 'מקסימום לפי יום', 'לא לשבץ מתאריך'];
 var RESP_HEADERS = ['תקופה', 'שם', 'מייל', 'עודכן', 'מספר חסימות', 'נתונים', 'הערה', 'שינויי אחראית'];
 var SCHED_HEADERS = ['תקופה', 'נתונים', 'פורסם', 'עודכן'];
 var REQ_HEADERS = ['מזהה', 'סוג', 'סטטוס', 'מבקש', 'מול', 'פרטים', 'הערה', 'נוצר', 'טופל'];
@@ -106,7 +106,7 @@ function setup() {
   if (emp.getLastRow() < 2) {
     var seed = SEED_();
     var rows = seed.map(function (s, i) {
-      return [s[0], s[1], 'כן', '3', '6', colorFor_(s[0], i), 'ותיק', '', '', '', '', '', '', ''];
+      return [s[0], s[1], 'כן', '3', '6', colorFor_(s[0], i), 'ותיק', '', '', '', '', '', '', '', '', '', ''];
     });
     emp.getRange(2, 1, rows.length, EMP_HEADERS.length).setValues(rows);
     PropertiesService.getScriptProperties().setProperty('COLORS_V2', '1');
@@ -535,7 +535,11 @@ function adminSaveEmployees(pw, list) {
       oldPw[n] || oldPw[norm_(e.origName || '')] || '',
       (function () { var o = oldSen[n] || oldSen[norm_(e.origName || '')]; return o && o.start === (isIso_(e.start) ? e.start : '') ? o.asked : ''; })(),
       e.consec ? 'כן' : '',
-      String(e.tz || '').replace(/\D/g, '')];
+      String(e.tz || '').replace(/\D/g, ''),
+      (e.avoidTxt !== undefined ? String(e.avoidTxt).split(/[,،]/) : (e.avoidWith || [])).map(function (x) { return norm_(x); }).filter(Boolean).join(', '),
+      (function () { var d = e.dmDay !== undefined ? e.dmDay : Object.keys(e.dayMax || {})[0], m = e.dmMax !== undefined ? e.dmMax : (e.dayMax || {})[d];
+        return d !== '' && d !== undefined && m !== '' && m !== undefined && !isNaN(parseInt(m, 10)) ? d + ':' + parseInt(m, 10) : ''; })(),
+      isIso_(e.end) ? e.end : ''];
   });
   sh.getRange(1, 1, 1, EMP_HEADERS.length).setValues([EMP_HEADERS]).setFontWeight('bold').setBackground('#eeeeee');
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, EMP_HEADERS.length).clearContent();
@@ -1361,7 +1365,10 @@ function readEmployees_() {
       hasPw: !!rows[i][10],
       senAsked: parseInt(rows[i][11], 10) || 0,
       consec: rows[i][12] === 'כן',
-      tz: rows[i][13] || ''
+      tz: rows[i][13] || '',
+      avoidWith: String(rows[i][14] || '').split(',').map(function (x) { return norm_(x); }).filter(Boolean),
+      dayMax: (function (v) { var m = {}, p = String(v || '').split(':'); if (p.length === 2 && p[0] !== '') m[p[0]] = parseInt(p[1], 10) || 0; return m; })(rows[i][15]),
+      end: isIso_(rows[i][16]) ? rows[i][16] : ''
     });
   }
   return out;
